@@ -86,6 +86,44 @@ test('a four-player single-imposter round awards only correct team members', () 
   assert.equal(result.K.pointsHalfUnits, 0);
 });
 
+test('with two imposters, only civilian ballots count toward each strict-majority catch', () => {
+  const roster = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const ballots = [
+    { voterId: 'A', suspects: ['C', 'D'] },
+    { voterId: 'B', suspects: ['A', 'C'] },
+    { voterId: 'C', suspects: ['A', 'B'] },
+    { voterId: 'D', suspects: ['A', 'C'] },
+    { voterId: 'E', suspects: ['A', 'D'] },
+    { voterId: 'F', suspects: ['B', 'E'] },
+  ];
+
+  const result = calculateRoundResults({ players: roster, imposters: ['A', 'B'], ballots, mode: 'team' });
+
+  assert.equal(result.A.hits, 3);
+  assert.equal(result.A.caught, true);
+  assert.equal(result.B.hits, 2);
+  assert.equal(result.B.caught, false);
+  assert.deepEqual(roster.slice(2).map(id => result[id].pointsHalfUnits), [0, 0, 0, 0]);
+  assert.equal(result.A.pointsHalfUnits, 0);
+  assert.equal(result.B.pointsHalfUnits, 2);
+});
+
+test('team mode awards civilians only when every imposter is caught', () => {
+  const roster = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const ballots = roster.map(voterId => ({
+    voterId,
+    suspects: voterId === 'A' ? ['B', 'C'] : voterId === 'B' ? ['A', 'C'] : ['A', 'B'],
+  }));
+
+  const result = calculateRoundResults({ players: roster, imposters: ['A', 'B'], ballots, mode: 'team' });
+
+  assert.deepEqual(roster.slice(2).map(id => result[id].pointsHalfUnits), [2, 2, 2, 2]);
+  assert.equal(result.A.caught, true);
+  assert.equal(result.B.caught, true);
+  assert.equal(result.A.pointsHalfUnits, 0);
+  assert.equal(result.B.pointsHalfUnits, 0);
+});
+
 test('rejects invalid rosters, duplicate voters, and self-votes', () => {
   assert.throws(() => calculateRoundResults({ players: ['A','B','C'], imposters: ['C'], ballots: [], mode: 'team' }), /ROOM_SIZE_INVALID/);
   assert.throws(() => calculateRoundResults({ players: ['A','B','C','D'], imposters: ['D'], mode: 'team', ballots: [
