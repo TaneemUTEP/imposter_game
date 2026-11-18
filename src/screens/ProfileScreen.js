@@ -13,9 +13,9 @@ import { useTheme } from '../theme/ThemeContext';
  * Profile data and statistics come from Supabase; form values and upload
  * previews stay local until the corresponding save action succeeds.
  *
- * @param {{ initialName?: string, onAccountReady: (name: string) => void, onClose: () => void }} props
+ * @param {{ initialName?: string, onAccountReady: (name: string) => void, onAccountDeleted: () => void, onClose: () => void }} props
  */
-export function ProfileScreen({ initialName = '', onAccountReady, onClose }) {
+export function ProfileScreen({ initialName = '', onAccountReady, onAccountDeleted, onClose }) {
   const { palette } = useTheme();
   const styles = createStyles(palette);
   const [profile, setProfile] = useState(null);
@@ -170,6 +170,7 @@ export function ProfileScreen({ initialName = '', onAccountReady, onClose }) {
         const { error } = await supabase.rpc('delete_my_account');
         if (error) throw error;
         await supabase.auth.signOut();
+        onAccountDeleted();
         onClose();
       } catch (error) {
         setMessage(getAuthErrorMessage(error));

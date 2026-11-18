@@ -168,6 +168,7 @@ Read migrations in ascending order; later files replace earlier RPC definitions.
 - `0009`–`0012`: membership security helper, profiles/storage/titles/deletion, and presence/cleanup.
 - `0013`–`0016`: room-code alphabet/randomness, host continuity, and seat-allocation corrections.
 - `0017`–`0022`: frozen match config, roster snapshots, waitlist/category flow, scoring/reveal correction, retry-safe voting, private Realtime, and waitlist/host leave cleanup.
+- `0023_restrict_profile_reads.sql`: limits direct profile reads to the caller and seated players sharing a room.
 
 Important SQL implementation points:
 
@@ -176,8 +177,9 @@ Important SQL implementation points:
 - `0019_snapshot_and_match_results.sql` is the final definition of `get_room_snapshot` and `finish_match`.
 - `0022_waitlist_leave_cleanup.sql` is the final definition of `leave_room` and `get_private_round`.
 - `0021_private_room_realtime.sql` authorizes private room topics and adds room-state tables to the Realtime publication.
+- `0023_restrict_profile_reads.sql` replaces the original unrestricted profile SELECT policy.
 
-Production has migrations through `0022` applied. SQL integration tests must run against a disposable local Supabase instance or isolated staging project, never against production.
+Production has migrations through `0022` applied; migration `0023` is prepared locally and has not been applied. SQL integration tests must run against a disposable local Supabase instance or isolated staging project, never against production.
 
 ## 7. Tests, tooling, and configuration
 
@@ -195,5 +197,7 @@ Production has migrations through `0022` applied. SQL integration tests must run
 - Automatic cleanup is not a background job. `reconcile_room` runs when a connected room client calls `maintainRoom`; simply closing the app can leave stale membership rows.
 - An active round is aborted when a seated player explicitly leaves. Revisit only with a product decision about how to handle incomplete clue/vote turns.
 - `server/contracts/game.js` and the live SQL validator are not identical. Do not treat the reference helper as a security boundary.
-- Account deletion/anonymization needs dedicated database tests against real foreign-key behavior.
+- Account deletion currently conflicts with historical foreign keys (`rooms.host_id`, `rounds.starting_user`, clue, ballot, continuation-vote, and result user IDs), so it can fail for users who hosted or played. Its UI also promises anonymized history, but the current RPC does not anonymize it.
+- `delete_my_account()` deletes avatar rows directly from `storage.objects`; this removes metadata but can leave the underlying file orphaned. Supabase object removal must use the Storage API.
+- Account deletion and anonymization need database tests against real foreign-key behavior before deployment.
 - Email password-reset UI, comprehensive E2E multiplayer automation, real-device native verification, and store release preparation remain unfinished.

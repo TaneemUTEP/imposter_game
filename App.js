@@ -45,6 +45,12 @@ function AppContent() {
     AsyncStorage.setItem(NAME_KEY, value).catch(() => {});
   }
 
+  /** Forget the device's cached name after the corresponding account is deleted. */
+  function clearSavedName() {
+    setName('');
+    AsyncStorage.removeItem(NAME_KEY).catch(() => {});
+  }
+
   /** Return from account setup and adopt the account's display name locally. */
   function useAccountName(accountName) {
     if (accountName) updateName(accountName);
@@ -71,7 +77,7 @@ function AppContent() {
     finally { setBusy(false); }
   }
 
-  if(showProfile)return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper}/><ProfileScreen initialName={name} onAccountReady={useAccountName} onClose={()=>setShowProfile(false)}/></SafeAreaView>;
+  if(showProfile)return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper}/><ProfileScreen initialName={name} onAccountReady={useAccountName} onAccountDeleted={clearSavedName} onClose={()=>setShowProfile(false)}/></SafeAreaView>;
   if (room) return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper} /><RoomScreen room={room} onLeave={() => setRoom(null)} /></SafeAreaView>;
 
   return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper} /><ScrollView contentContainerStyle={styles.page}>
