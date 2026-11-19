@@ -33,6 +33,14 @@ export async function signInWithEmail(email, password) {
   return data;
 }
 
+/** Send a Supabase password recovery email back to this web app. */
+export async function requestPasswordReset(email) {
+  if (!supabase) throw new Error('BACKEND_NOT_CONFIGURED');
+  const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+  if (error) throw error;
+}
+
 /** Return the current identity or create a Supabase anonymous guest identity. */
 export async function ensureGuestSession() {
   if (!supabase) throw new Error('BACKEND_NOT_CONFIGURED');

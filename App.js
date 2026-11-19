@@ -1,21 +1,25 @@
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { ActionButton } from './src/components/ActionButton';
 import { Avatar } from './src/components/Avatar';
 import { TextField } from './src/components/TextField';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
+import { ExperienceProvider } from './src/theme/ExperienceContext';
 import { ThemeToggle } from './src/components/ThemeToggle';
 import { getAuthErrorMessage } from './src/lib/authErrors';
-import { createRoom as createOnlineRoom, joinRoom as joinOnlineRoom } from './src/lib/supabase';
+import { createRoom as createOnlineRoom, joinRoom as joinOnlineRoom, supabase } from './src/lib/supabase';
 import { RoomScreen } from './src/screens/RoomScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
+import * as Linking from 'expo-linking';
+import { getRecentRooms, rememberRoom } from './src/lib/recentRooms';
+import { roomCodeFromUrl } from './src/lib/roomInvites';
 
 const NAME_KEY = 'imposter.player-name';
 
 /** Root composition: provides theme state to the landing, room, and profile views. */
 export default function App() {
-  return <ThemeProvider><AppContent /></ThemeProvider>;
+  return <ThemeProvider><ExperienceProvider><AppContent /></ExperienceProvider></ThemeProvider>;
 }
 
 /**
@@ -25,6 +29,7 @@ export default function App() {
  */
 function AppContent() {
   const { palette, mode } = useTheme();
+  const { width } = useWindowDimensions();
   const styles = makeStyles(palette);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
@@ -32,6 +37,33 @@ function AppContent() {
   const [room, setRoom] = useState(null);
   const [busy, setBusy] = useState(false);
   const [showProfile,setShowProfile]=useState(false);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const [recentRooms, setRecentRooms] = useState([]);
+
+  useEffect(() => {
+    getRecentRooms().then(setRecentRooms);
+    const acceptInvite = url => {
+      const roomCode = roomCodeFromUrl(url);
+      if (roomCode) {
+        setCode(roomCode);
+        setMessage('Invite opened. Add your name, then join the room.');
+      }
+    };
+    if (typeof window !== 'undefined') acceptInvite(window.location.href);
+    Linking.getInitialURL().then(acceptInvite).catch(() => {});
+    const subscription = Linking.addEventListener('url', ({ url }) => acceptInvite(url));
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase?.auth.onAuthStateChange(event => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecovery(true);
+        setShowProfile(true);
+      }
+    }) || { data: { subscription: null } };
+    return () => subscription?.unsubscribe();
+  }, []);
 
   useEffect(() => {
     AsyncStorage.getItem(NAME_KEY).then(savedName => {
@@ -51,6 +83,11 @@ function AppContent() {
     AsyncStorage.removeItem(NAME_KEY).catch(() => {});
   }
 
+  /** Save this room locally for quick return from the landing screen. */
+  async function rememberRoomCode(roomCode) {
+    setRecentRooms(await rememberRoom(roomCode));
+  }
+
   /** Return from account setup and adopt the account's display name locally. */
   function useAccountName(accountName) {
     if (accountName) updateName(accountName);
@@ -62,31 +99,32 @@ function AppContent() {
   async function createRoom() {
     if (!name.trim()) return setMessage('Add your name first so friends know who opened the room.');
     setBusy(true);
-    try { const created = await createOnlineRoom(name); setRoom({ id: created.room_id, code: created.code }); setMessage('Room created. Share the code with your friends.'); }
+    try { const created = await createOnlineRoom(name); await rememberRoomCode(created.code); setRoom({ id: created.room_id, code: created.code }); setMessage('Room created. Share the code with your friends.'); }
     catch (error) { setMessage(getAuthErrorMessage(error)); }
     finally { setBusy(false); }
   }
 
   /** Validate the six-character input before asking Supabase to join the room. */
-  async function joinRoom() {
+  async function joinRoom(roomCode = code) {
     if (!name.trim()) return setMessage('Add your name before joining.');
-    if (code.trim().length !== 6) return setMessage('Enter the six-character room code.');
+    if (roomCode.trim().length !== 6) return setMessage('Enter the six-character room code.');
     setBusy(true);
-    try { const joined = await joinOnlineRoom(code, name); setRoom({ id: joined.room_id, code: joined.code }); setMessage('You joined the room.'); }
+    try { const joined = await joinOnlineRoom(roomCode, name); await rememberRoomCode(joined.code); setRoom({ id: joined.room_id, code: joined.code }); setMessage(joined.waiting ? 'You joined the room queue.' : 'You joined the room.'); }
     catch (error) { setMessage(getAuthErrorMessage(error)); }
     finally { setBusy(false); }
   }
 
-  if(showProfile)return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper}/><ProfileScreen initialName={name} onAccountReady={useAccountName} onAccountDeleted={clearSavedName} onClose={()=>setShowProfile(false)}/></SafeAreaView>;
+  if(showProfile)return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper}/><ProfileScreen initialName={name} recoveryMode={passwordRecovery} onRecoveryComplete={() => setPasswordRecovery(false)} onAccountReady={useAccountName} onAccountDeleted={clearSavedName} onClose={()=>setShowProfile(false)}/></SafeAreaView>;
   if (room) return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper} /><RoomScreen room={room} onLeave={() => setRoom(null)} /></SafeAreaView>;
 
-  return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper} /><ScrollView contentContainerStyle={styles.page}>
-    <View style={styles.topbar}><View style={styles.brandMark}><Text style={styles.brandEmoji}>🕵️</Text></View><Text style={styles.brand}>WHO'S THE IMPOSTER?</Text><ThemeToggle /><TouchableOpacity accessibilityRole="button" onPress={()=>setShowProfile(true)} style={styles.profileButton}><Avatar size={30} /><Text style={styles.profileButtonText}>Account</Text></TouchableOpacity></View>
-    <View style={styles.hero}><View style={styles.heroTag}><Text style={styles.heroTagText}>A LITTLE BLUFF GOES A LONG WAY</Text></View><Text style={styles.title}>One word.{ '\n' }One secret.{ '\n' }Who’s faking it?</Text><Text style={styles.subtitle}>Everyone gets the same secret word. Well… almost everyone.</Text>
+  return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper} /><ScrollView contentContainerStyle={[styles.page,{paddingHorizontal:width<390?16:24}]}>
+    <View style={styles.topbar}><View style={styles.brandMark}><Text style={styles.brandEmoji}>🕵️</Text></View><Text style={[styles.brand,width<390&&{fontSize:10,letterSpacing:0.3}]}>WHO'S THE IMPOSTER?</Text><ThemeToggle /><TouchableOpacity accessibilityRole="button" onPress={()=>setShowProfile(true)} style={styles.profileButton}><Avatar size={30} /><Text style={styles.profileButtonText}>Account</Text></TouchableOpacity></View>
+    <View style={styles.hero}><View style={styles.heroTag}><Text style={styles.heroTagText}>A LITTLE BLUFF GOES A LONG WAY</Text></View><Text style={[styles.title,width<390&&{fontSize:36,lineHeight:41}]}>One word.{ '\n' }One secret.{ '\n' }Who’s faking it?</Text><Text style={styles.subtitle}>Everyone gets the same secret word. Well… almost everyone.</Text>
       <View style={styles.scene}><View style={[styles.person, styles.personOne]}><Text style={styles.personFace}>😎</Text></View><View style={[styles.person, styles.personTwo]}><Text style={styles.personFace}>🤔</Text></View><View style={[styles.person, styles.personThree]}><Text style={styles.personFace}>😈</Text></View><View style={[styles.person, styles.personFour]}><Text style={styles.personFace}>🧐</Text></View><View style={styles.secretCard}><Text style={styles.secretLabel}>THE SECRET WORD</Text><Text style={styles.secretWord}>?????</Text><Text style={styles.secretHint}>One of you doesn’t know it</Text></View><View style={styles.sparkle}><Text>✦</Text></View><View style={styles.sparkleTwo}><Text>✳</Text></View></View>
     </View>
-    <View style={styles.panel}><Text style={styles.panelTitle}>Ready to play?</Text><Text style={styles.panelSub}>No account needed to play as a guest. Choose the name your friends will see.</Text><TextInput accessibilityLabel="Your name" placeholder="Your name" placeholderTextColor={palette.muted} value={name} onChangeText={updateName} maxLength={24} style={styles.input} returnKeyType="next" />
+    <View style={[styles.panel,{padding:width<390?16:22}]}><Text style={styles.panelTitle}>Ready to play?</Text><Text style={styles.panelSub}>No account needed to play as a guest. Choose the name your friends will see.</Text><TextInput accessibilityLabel="Your name" placeholder="Your name" placeholderTextColor={palette.muted} value={name} onChangeText={updateName} maxLength={24} style={styles.input} returnKeyType="next" />
       <ActionButton label={busy ? 'Connecting…' : 'Create a room  →'} color={palette.coral} onPress={createRoom} disabled={busy} /><View style={styles.divider}><View style={styles.rule} /><Text style={styles.or}>OR JOIN A GAME</Text><View style={styles.rule} /></View><View style={styles.joinRow}><TextField accessibilityLabel="Six-character room code" placeholder="ROOM CODE" value={code} onChangeText={value => setCode(value.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 6))} autoCapitalize="characters" maxLength={6} style={[styles.input, styles.codeInput]} /><TouchableOpacity accessibilityRole="button" disabled={busy} onPress={joinRoom} style={styles.joinButton}><Text style={styles.joinText}>{busy ? '…' : 'Join'}</Text></TouchableOpacity></View><TouchableOpacity accessibilityRole="button" onPress={()=>setShowProfile(true)}><Text style={styles.accountLink}>Have an account or want to save your stats? Account options</Text></TouchableOpacity>{message ? <Text accessibilityRole="alert" style={styles.message}>{message}</Text> : null}{room ? <View style={styles.roomNotice}><Text style={styles.roomNoticeTitle}>ROOM {room.code}</Text><Text style={styles.roomNoticeText}>The live lobby screen is the next game slice.</Text></View> : null}</View>
+    {recentRooms.length ? <View style={{width:'100%',maxWidth:460,alignSelf:'center',marginTop:18,padding:width<390?16:20,backgroundColor:palette.card,borderWidth:1,borderColor:palette.line,borderRadius:18}}><Text style={{color:palette.ink,fontWeight:'900',fontSize:17}}>Recent rooms</Text><Text style={styles.panelSub}>Quickly rejoin a room on this device.</Text>{recentRooms.map(roomCode=><TouchableOpacity key={roomCode} accessibilityRole="button" accessibilityLabel={`Rejoin room ${roomCode}`} disabled={busy} onPress={()=>joinRoom(roomCode)} style={{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',borderTopWidth:1,borderColor:palette.line,paddingHorizontal:4}}><Text style={{color:palette.ink,letterSpacing:2,fontWeight:'900'}}>{roomCode}</Text><Text style={{color:palette.coral,fontSize:13,fontWeight:'900'}}>{busy?'Joining…':'Rejoin →'}</Text></TouchableOpacity>)}</View> : null}
     <View style={styles.how}><Text style={styles.sectionTitle}>The game is simple. The bluffing isn’t.</Text><View style={styles.steps}><View style={styles.step}><View style={[styles.stepIcon, { backgroundColor: palette.yellow }]}><Text>🗝️</Text></View><Text style={styles.stepTitle}>Get your word</Text><Text style={styles.stepCopy}>Everyone sees the secret. The imposter gets a hint.</Text></View><View style={styles.step}><View style={[styles.stepIcon, { backgroundColor: palette.mint }]}><Text>💬</Text></View><Text style={styles.stepTitle}>Drop a clue</Text><Text style={styles.stepCopy}>Take turns sharing one word. Sound convincing.</Text></View><View style={styles.step}><View style={[styles.stepIcon, { backgroundColor: palette.lilac }]}><Text>🎯</Text></View><Text style={styles.stepTitle}>Find the faker</Text><Text style={styles.stepCopy}>Vote, spin the reveal, and see who fooled whom.</Text></View></View></View>
     <Text style={styles.footer}>Made for game nights and suspicious friends.</Text>
   </ScrollView></SafeAreaView>;

@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { AppState, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { useTheme } from '../theme/ThemeContext';
+import { useExperience } from '../theme/ExperienceContext';
+import { shareRoomInvite } from '../lib/roomInvites';
 import { ActionButton } from '../components/ActionButton';
 import { roomSnapshot, setReady, updateRoomSettings, startRound, privateRound, acknowledgeRole, submitClue, submitBallot, chooseContinuation, advanceContinuation, advanceReveal, finishMatch, maintainRoom, leaveRoom, supabase } from '../lib/supabase';
 
@@ -20,6 +22,8 @@ import { roomSnapshot, setReady, updateRoomSettings, startRound, privateRound, a
  */
 export function RoomScreen({ room, onLeave }) {
   const { palette } = useTheme();
+  const { width } = useWindowDimensions();
+  const { settings, tap, success } = useExperience();
   const styles = createStyles(palette);
   // Server-backed state is refreshed over Realtime and polling. `secret` is
   // fetched separately so the public room snapshot never carries private roles.
@@ -32,6 +36,7 @@ export function RoomScreen({ room, onLeave }) {
   const [busy, setBusy] = useState(false);
   const [matchTitles,setMatchTitles]=useState(null);
   const [rouletteIndex,setRouletteIndex]=useState(0);
+  const [shareStatus,setShareStatus]=useState('');
   // A saved ballot is copied into editable UI state once when a new round opens.
   const loadedVoteRound=useRef(null);
 
@@ -95,17 +100,36 @@ export function RoomScreen({ room, onLeave }) {
 
   // The carousel is presentation only; role order and reveal timing come from SQL.
   useEffect(()=>{
-    if(snapshot?.round?.phase!=='reveal')return;
+    if(snapshot?.round?.phase!=='reveal'||settings.reduceMotion)return;
     const timer=setInterval(()=>setRouletteIndex(index=>(index+1)%Math.max(1,snapshot.members.length)),120);
     return()=>clearInterval(timer);
-  },[snapshot?.round?.phase,snapshot?.members?.length]);
+  },[snapshot?.round?.phase,snapshot?.members?.length,settings.reduceMotion]);
+
+  const lastPhase = useRef(null);
+  useEffect(() => {
+    const phase = snapshot?.round?.phase;
+    if (phase === 'results' && lastPhase.current !== 'results') success();
+    if (phase) lastPhase.current = phase;
+  }, [snapshot?.round?.phase, success]);
 
   /** Run one user action with common busy/error handling and refresh on success. */
   async function act(operation) {
+    tap();
     setBusy(true); setError('');
     try { await operation(); await refresh(); }
     catch (cause) { setError(cause.message || 'That action did not go through.'); }
     finally { setBusy(false); }
+  }
+
+  async function shareInvite() {
+    setError('');
+    try {
+      const result = await shareRoomInvite(snapshot.code);
+      setShareStatus(result === 'copied' ? 'Invite copied. Send it to your friends.' : 'Invite ready to share.');
+      tap();
+    } catch (cause) {
+      if (cause.name !== 'AbortError') setError('Could not open sharing. Send your friends the room code instead.');
+    }
   }
 
   if (!snapshot) return <View style={styles.center}><Text style={styles.heading}>Connecting to your room…</Text>{error ? <Text style={styles.error}>{error}</Text> : null}</View>;
@@ -123,9 +147,9 @@ export function RoomScreen({ room, onLeave }) {
   // same room returns to its lobby so settings can be changed for a new match.
   const showLobby = !round || round.phase === 'aborted' || (round.phase === 'results' && round.match_status === 'finished');
 
-  return <ScrollView contentContainerStyle={styles.page}>
+  return <ScrollView contentContainerStyle={[styles.page,{paddingHorizontal:width<390?16:24}]}>
     <View style={styles.topControls}><TouchableOpacity accessibilityRole="button" onPress={()=>act(async()=>{await leaveRoom(room.id);onLeave();})}><Text style={styles.back}>← Leave room</Text></TouchableOpacity><ThemeToggle /></View>
-    <View style={styles.header}><Text style={styles.eyebrow}>ROOM CODE</Text><Text selectable style={styles.code}>{snapshot.code}</Text><Text style={styles.sub}>Share this code with your friends</Text></View>
+    <View style={styles.header}><Text style={styles.eyebrow} accessibilityRole="header">ROOM CODE</Text><Text selectable accessibilityLabel={`Room code ${snapshot.code}`} style={[styles.code,width<360&&{fontSize:36,letterSpacing:6}]}>{snapshot.code}</Text><Text style={styles.sub}>Invite friends to join now or share the code.</Text><ActionButton label="Share room invite" color={palette.coral} secondary onPress={shareInvite}/>{shareStatus?<Text accessibilityLiveRegion="polite" style={styles.wait}>{shareStatus}</Text>:null}</View>
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     {showLobby ? <View style={styles.card}>{snapshot.is_waiting ? <><Text style={styles.heading}>You’re in the queue</Text><Text style={styles.sub}>Your seat is reserved. You’ll join the players when the current round ends.</Text><Text style={styles.wait}>Queue position: {(snapshot.waiting||[]).findIndex(player=>player.id===me)+1} of {snapshot.waiting?.length||1}</Text><ActionButton label={snapshot.waiting?.find(player=>player.id===me)?.ready?'✓ Ready for next round':'I’m ready for next round'} color={palette.mint} onPress={()=>act(()=>setReady(room.id,!snapshot.waiting?.find(player=>player.id===me)?.ready))} disabled={busy}/></> : null}<Text style={styles.heading}>Players · {members.length}/8</Text>{members.map(member => <View key={member.id} style={styles.member}><View style={styles.dot}><Text>{member.name.slice(0,1).toUpperCase()}</Text></View><Text style={styles.memberName}>{member.name}{member.id === me ? ' (you)' : ''}{member.id === snapshot.host_id ? ' · host' : ''}</Text><Text style={styles.ready}>{member.ready ? 'Ready' : 'Not ready'}</Text></View>)}
       {snapshot.waiting?.length ? <><Text style={styles.settingLabel}>WAITING FOR NEXT ROUND</Text>{snapshot.waiting.map(player=><Text key={player.id} style={styles.wait}>{player.name} · {player.ready?'Ready':'Not ready'}</Text>)}</> : null}
@@ -140,7 +164,7 @@ export function RoomScreen({ room, onLeave }) {
       {round.phase === 'clues' ? <><Text style={styles.heading}>Clue pass</Text><Text style={styles.sub}>One word per player, in order.</Text><View style={styles.turnNotice}><Text style={styles.turnLabel}>UP NEXT</Text><Text style={styles.turnName}>{activeCluePlayer?.name || 'Waiting for players'}</Text></View><TextInput accessibilityLabel="Your one-word clue" value={clue} onChangeText={setClue} placeholder="Your clue" style={styles.input} maxLength={30} /><ActionButton label={activeCluePlayer?.id===me?'Submit clue':`Waiting for ${activeCluePlayer?.name||'player'}`} color={palette.coral} onPress={() => act(async () => { await submitClue(round.id, clue, round.version); setClue(''); })} disabled={busy || !clue.trim() || activeCluePlayer?.id!==me} /></> : null}
       {round.phase === 'voting' ? <><Text style={styles.heading}>Who are the imposters?</Text><Text style={styles.sub}>Choose {snapshot.imposter_count} player{snapshot.imposter_count === 1 ? '' : 's'}. Votes submitted: {round.submitted_votes}/{members.length}</Text>{members.filter(member => member.id !== me).map(member => <TouchableOpacity key={member.id} accessibilityRole="checkbox" accessibilityState={{ checked: selected.includes(member.id) }} onPress={() => setSelected(items => items.includes(member.id) ? items.filter(id => id !== member.id) : items.length < snapshot.imposter_count ? [...items, member.id] : items)} style={[styles.member, selected.includes(member.id) && styles.selected]}><Text style={styles.memberName}>{selected.includes(member.id) ? '☑ ' : '☐ '}{member.name}</Text><Text style={styles.ready}>{round.submitted_voters?.includes(member.id)?'Voted':'Not voted'}</Text></TouchableOpacity>)}<ActionButton label="Submit or change vote" color={palette.coral} onPress={() => act(() => submitBallot(round.id, selected, round.version))} disabled={busy || selected.length !== snapshot.imposter_count} /></> : null}
       {round.phase === 'continue_vote' ? <><Text style={styles.heading}>Want another clue pass?</Text><Text style={styles.sub}>{round.submitted_continuations}/{members.length} choices in. Choices stay editable until the 15-second timer ends; missing choices count as “Reveal.”</Text><View style={styles.actions}><ActionButton label={round.my_continuation==='more'?'✓ More clues':'More clues'} color={palette.mint} onPress={() => act(() => chooseContinuation(round.id,'more',round.version))} disabled={busy} /><ActionButton label={round.my_continuation==='reveal'?'✓ Reveal':'Reveal'} color={palette.coral} onPress={() => act(() => chooseContinuation(round.id,'reveal',round.version))} disabled={busy} /></View></> : null}
-      {round.phase === 'reveal' ? <><Text style={styles.heading}>🎡 The reveal</Text><View style={styles.roulette}><Text style={styles.rouletteName}>{members[rouletteIndex]?.name||'…'}</Text></View><Text style={styles.sub}>The votes are locked. The wheel is slowing down…</Text>{(round.revealed_imposters||[]).map((id,index)=><Text key={id} style={styles.resultScore}>Imposter {index+1}: {members.find(player=>player.id===id)?.name}</Text>)}</> : null}
+      {round.phase === 'reveal' ? <><Text style={styles.heading}>🎡 The reveal</Text>{settings.reduceMotion?<Text accessibilityLiveRegion="polite" style={styles.wait}>Revealing imposters…</Text>:<View style={styles.roulette} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Text style={styles.rouletteName}>{members[rouletteIndex]?.name||'…'}</Text></View>}<Text style={styles.sub}>The votes are locked. The wheel is slowing down…</Text>{(round.revealed_imposters||[]).map((id,index)=><Text key={id} style={styles.resultScore}>Imposter {index+1}: {members.find(player=>player.id===id)?.name}</Text>)}</> : null}
       {round.phase === 'results' ? <><Text style={styles.heading}>Round results</Text><Text style={styles.sub}>The secret word was <Text style={styles.clueWord}>{round.word}</Text>. Hint: {round.hint}</Text>{round.results?.map(result => <View key={result.player_id} style={styles.resultLine}><Text style={styles.memberName}>{result.name}{result.is_imposter ? ' · IMPOSTER' : ''}</Text><Text style={styles.resultScore}>{result.points} pts · Match total {result.match_points ?? '—'}</Text>{result.is_imposter ? <Text style={styles.ready}>{result.caught ? `Caught · ${result.hits} civilian votes` : `Escaped · fooled ${result.fooled} civilians`}</Text> : <Text style={styles.ready}>Correct picks: {result.correct_picks}</Text>}<Text style={styles.ready}>Voted for: {result.votes?.map(vote=>vote.name).join(', ')||'—'}</Text></View>)}</> : null}
       {round.phase === 'results' && !snapshot.is_waiting ? <View style={{marginTop:14}}><ActionButton label={myMember?.ready?'✓ Ready for next round':'I’m ready for next round'} color={palette.mint} onPress={()=>act(()=>setReady(room.id,!myMember?.ready))} disabled={busy||!myMember}/>{isHost ? <><View style={{height:8}}/><ActionButton label="Start next round" color={palette.coral} onPress={()=>act(()=>startRound(room.id))} disabled={busy||members.some(member=>!member.ready)||(snapshot.waiting||[]).some(player=>!player.ready)}/><View style={{height:8}}/><ActionButton label="Finish match and show titles" color={palette.ink} onPress={()=>act(async()=>{setMatchTitles(await finishMatch(round.match_id));await refresh();})} disabled={busy}/></>:null}</View>:null}
       {matchTitles ? <View style={styles.clueList}><Text style={styles.eyebrow}>MATCH TITLES</Text>{matchTitles.map((item,index)=><Text key={`${item.title}-${index}`} style={styles.clueLine}>{item.name}: {item.title}</Text>)}</View>:null}

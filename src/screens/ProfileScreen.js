@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { ActionButton } from '../components/ActionButton';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { getAuthErrorMessage } from '../lib/authErrors';
-import { createEmailAccount, signInWithEmail, supabase } from '../lib/supabase';
+import { createEmailAccount, requestPasswordReset, signInWithEmail, supabase } from '../lib/supabase';
 import { useTheme } from '../theme/ThemeContext';
+import { useExperience } from '../theme/ExperienceContext';
 
 /**
  * Account and profile view for anonymous guests and email accounts.
@@ -15,14 +16,16 @@ import { useTheme } from '../theme/ThemeContext';
  *
  * @param {{ initialName?: string, onAccountReady: (name: string) => void, onAccountDeleted: () => void, onClose: () => void }} props
  */
-export function ProfileScreen({ initialName = '', onAccountReady, onAccountDeleted, onClose }) {
+export function ProfileScreen({ initialName = '', recoveryMode = false, onRecoveryComplete, onAccountReady, onAccountDeleted, onClose }) {
   const { palette } = useTheme();
+  const { width } = useWindowDimensions();
   const styles = createStyles(palette);
   const [profile, setProfile] = useState(null);
   const [session, setSession] = useState(null);
   const [name, setName] = useState(initialName);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [photo, setPhoto] = useState(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -81,6 +84,40 @@ export function ProfileScreen({ initialName = '', onAccountReady, onAccountDelet
         const accountName = name.trim() || result.user.user_metadata?.display_name || '';
         onAccountReady(accountName);
       }
+    } catch (error) {
+      setMessage(getAuthErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Request an email reset link; the response avoids revealing account existence. */
+  async function sendPasswordReset() {
+    setBusy(true);
+    setMessage('');
+    try {
+      await requestPasswordReset(email);
+      setMessage('If an account exists for that email, a password reset link is on its way.');
+    } catch (error) {
+      setMessage(getAuthErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Save the new password only from a Supabase recovery session. */
+  async function saveNewPassword() {
+    if (password !== confirmPassword) {
+      setMessage('Those passwords do not match.');
+      return;
+    }
+    setBusy(true);
+    setMessage('');
+    try {
+      const { data: { user }, error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      onRecoveryComplete?.();
+      onAccountReady(user?.user_metadata?.display_name || name);
     } catch (error) {
       setMessage(getAuthErrorMessage(error));
     } finally {
@@ -189,8 +226,22 @@ export function ProfileScreen({ initialName = '', onAccountReady, onAccountDelet
 
   if (loading) return <View style={styles.loading}><Text style={styles.help}>Loading your profile…</Text></View>;
 
+  if (recoveryMode) return (
+    <ScrollView contentContainerStyle={[styles.page,{padding:width<390?16:24}]}>
+      <View style={styles.header}><TouchableOpacity accessibilityRole="button" onPress={onClose}><Text style={styles.back}>← Back</Text></TouchableOpacity><Text style={styles.heading}>Choose a new password</Text><ThemeToggle /></View>
+      <View style={styles.card}>
+        <Text style={styles.help}>Set a new password for your account. Use at least 8 characters.</Text>
+        <Text style={styles.fieldLabel}>New password</Text><TextInput accessibilityLabel="New password" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry autoComplete="new-password" style={styles.input} />
+        <Text style={styles.fieldLabel}>Confirm new password</Text><TextInput accessibilityLabel="Confirm new password" value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Enter it again" secureTextEntry autoComplete="new-password" style={styles.input} />
+        <ActionButton label={busy ? 'Please wait…' : 'Save new password'} color={palette.coral} onPress={saveNewPassword} disabled={busy || password.length < 8 || confirmPassword.length < 8} />
+      </View>
+
+      {message ? <Text accessibilityRole="alert" style={styles.message}>{message}</Text> : null}
+    </ScrollView>
+  );
+
   if (!session) return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView contentContainerStyle={[styles.page,{padding:width<390?16:24}]}>
       <View style={styles.header}><TouchableOpacity accessibilityRole="button" onPress={onClose}><Text style={styles.back}>← Back</Text></TouchableOpacity><Text style={styles.heading}>Your account</Text><ThemeToggle /></View>
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Play without signing up</Text>
@@ -201,17 +252,25 @@ export function ProfileScreen({ initialName = '', onAccountReady, onAccountDelet
         </View>
         {authMode === 'create' ? <><Text style={styles.fieldLabel}>Name friends will see</Text><TextInput accessibilityLabel="Name friends will see" value={name} onChangeText={setName} maxLength={24} placeholder="Your name" placeholderTextColor={palette.muted} style={styles.input} /></> : null}
         <Text style={styles.fieldLabel}>Email</Text><TextInput accessibilityLabel="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" autoCapitalize="none" autoComplete="email" keyboardType="email-address" style={styles.input} />
-        <Text style={styles.fieldLabel}>Password</Text><TextInput accessibilityLabel="Password" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry autoComplete={authMode === 'create' ? 'new-password' : 'current-password'} style={styles.input} />
-        <ActionButton label={busy ? 'Please wait…' : authMode === 'create' ? 'Create free account' : 'Sign in'} color={palette.coral} onPress={submitAccount} disabled={busy || !email.includes('@') || password.length < 8 || (authMode === 'create' && !name.trim())} />
+        {authMode === 'reset' ? <>
+          <Text style={styles.help}>Enter your account email and we’ll send a secure link to choose a new password.</Text>
+          <ActionButton label={busy ? 'Sending…' : 'Email reset link'} color={palette.coral} onPress={sendPasswordReset} disabled={busy || !email.includes('@')} />
+          <TouchableOpacity accessibilityRole="button" onPress={() => { setAuthMode('signin'); setMessage(''); }}><Text style={styles.accountLink}>Back to sign in</Text></TouchableOpacity>
+        </> : <>
+          <Text style={styles.fieldLabel}>Password</Text><TextInput accessibilityLabel="Password" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry autoComplete={authMode === 'create' ? 'new-password' : 'current-password'} style={styles.input} />
+          <ActionButton label={busy ? 'Please wait…' : authMode === 'create' ? 'Create free account' : 'Sign in'} color={palette.coral} onPress={submitAccount} disabled={busy || !email.includes('@') || password.length < 8 || (authMode === 'create' && !name.trim())} />
+          {authMode === 'signin' ? <TouchableOpacity accessibilityRole="button" onPress={() => { setAuthMode('reset'); setMessage(''); setPassword(''); }}><Text style={styles.accountLink}>Forgot your password?</Text></TouchableOpacity> : null}
+        </>}
         <Text style={styles.footnote}>You can play as a guest without an email. If guest access is off for this game, use an email account or ask the host to enable guest sign-ins.</Text>
       </View>
+      <ExperienceSettings />
       {message ? <Text accessibilityRole="alert" style={styles.message}>{message}</Text> : null}
     </ScrollView>
   );
 
   const isGuest = session.user.is_anonymous;
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView contentContainerStyle={[styles.page,{padding:width<390?16:24}]}>
       <View style={styles.header}><TouchableOpacity accessibilityRole="button" onPress={onClose}><Text style={styles.back}>← Back</Text></TouchableOpacity><Text style={styles.heading}>{isGuest ? 'Guest profile' : 'Your profile'}</Text><ThemeToggle /></View>
       {message ? <Text accessibilityRole="alert" style={styles.message}>{message}</Text> : null}
       <View style={styles.card}>
@@ -221,6 +280,7 @@ export function ProfileScreen({ initialName = '', onAccountReady, onAccountDelet
         <TextInput accessibilityLabel="Display name" value={name} onChangeText={setName} maxLength={24} placeholder="Your name" placeholderTextColor={palette.muted} style={styles.input} />
         <ActionButton label="Save name" color={palette.coral} onPress={saveName} disabled={busy} />
       </View>
+      <ExperienceSettings />
       <View style={styles.card}><Text style={styles.cardTitle}>Your stats</Text>{profile?.id ? <><Metric label="Rounds played" value={profile.rounds}/><Metric label="Imposter escapes" value={`${profile.escapes}/${profile.imposter_rounds}`}/><Metric label="Escape rate" value={profile.escape_rate===null?'Not enough games':`${Math.round(profile.escape_rate*100)}%`}/><Metric label="Correct civilian picks" value={profile.accuracy===null?'Not enough games':`${Math.round(profile.accuracy*100)}%`}/><Metric label="Players fooled" value={profile.fooled}/><Text style={styles.cardTitle}>Titles</Text>{profile.achievements?.length?profile.achievements.map((item,index)=><Text key={`${item.title}-${index}`} style={styles.titleRow}>🏅 {item.title}</Text>):<Text style={styles.help}>Finish a match to earn your first title.</Text>}</>:<Text style={styles.help}>Your stats will appear after your first scored round.</Text>}</View>
       {isGuest ? <View style={styles.card}><Text style={styles.cardTitle}>Keep this profile on other devices</Text><Text style={styles.help}>Add an email and password to turn this guest profile into an account. We’ll email you a verification link; your game stats stay with this profile.</Text><Text style={styles.fieldLabel}>Email</Text><TextInput accessibilityLabel="Email to save guest profile" value={email} onChangeText={setEmail} placeholder="you@example.com" autoCapitalize="none" autoComplete="email" keyboardType="email-address" style={styles.input}/><Text style={styles.fieldLabel}>Password</Text><TextInput accessibilityLabel="Password to save guest profile" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry style={styles.input}/><ActionButton label="Save profile with email" color={palette.ink} onPress={saveGuestAccount} disabled={busy||!email.includes('@')||password.length<8}/></View> : <View style={styles.card}><Text style={styles.cardTitle}>Account</Text><Text style={styles.help}>Signed in as {session.user.email}</Text></View>}
       <View style={styles.card}><TouchableOpacity accessibilityRole="button" onPress={signOut} style={styles.signOut}><Text style={styles.signOutText}>Sign out</Text></TouchableOpacity><TouchableOpacity accessibilityRole="button" onPress={deleteAccount} style={styles.signOut}><Text style={styles.deleteText}>Delete account</Text></TouchableOpacity></View>
@@ -233,6 +293,29 @@ function Metric({ label, value }) {
   const { palette } = useTheme();
   const styles = createStyles(palette);
   return <View style={styles.metric}><Text style={styles.metricLabel}>{label}</Text><Text style={styles.metricValue}>{value}</Text></View>;
+}
+
+/** Preferences for optional game feedback and reduced animation. */
+function ExperienceSettings() {
+  const { palette } = useTheme();
+  const { settings, setPreference, playConfirmSound } = useExperience();
+  return <View style={createStyles(palette).card}>
+    <Text style={createStyles(palette).cardTitle}>Game experience</Text>
+    <Text style={createStyles(palette).help}>Choose the feedback and motion that feels right for you.</Text>
+    <PreferenceSwitch label="Sound effects" value={settings.soundEnabled} onChange={value=>setPreference('soundEnabled',value)} palette={palette}/>
+    {settings.soundEnabled ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Preview sound effect" onPress={playConfirmSound} style={{minHeight:44,justifyContent:'center'}}><Text style={{color:palette.coral,fontWeight:'800'}}>Preview sound</Text></TouchableOpacity> : null}
+    <PreferenceSwitch label="Haptic feedback" value={settings.hapticsEnabled} onChange={value=>setPreference('hapticsEnabled',value)} palette={palette}/>
+    <PreferenceSwitch label="Reduce motion" value={settings.reduceMotion} onChange={value=>setPreference('reduceMotion',value)} palette={palette}/>
+  </View>;
+}
+
+/** Screen-reader labelled switch row with a comfortable touch target. */
+function PreferenceSwitch({ label, value, onChange, palette }) {
+  const styles = createStyles(palette);
+  return <View style={styles.preferenceRow}>
+    <Text style={styles.preferenceLabel}>{label}</Text>
+    <Switch accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked:value }} value={value} onValueChange={onChange} trackColor={{ false:palette.line, true:palette.mint }} />
+  </View>;
 }
 
 function createStyles(palette) {
@@ -256,6 +339,8 @@ function createStyles(palette) {
     modeText: { color: palette.muted, fontWeight: '700' }, modeTextSelected: { color: palette.ink },
     metric: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderColor: palette.line },
     metricLabel: { color: palette.muted }, metricValue: { color: palette.ink, fontWeight: '800' },
+    preferenceRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: palette.line },
+    preferenceLabel: { color: palette.ink, fontWeight: '700', flex: 1 },
     titleRow: { paddingVertical: 6, color: palette.ink, fontWeight: '700' },
     message: { color: palette.errorText, backgroundColor: palette.errorBg, padding: 12, marginBottom: 12, borderRadius: 10, lineHeight: 19 },
     signOut: { padding: 12, alignItems: 'center' }, signOutText: { color: palette.muted, fontWeight: '700' }, deleteText: { color: palette.errorText, fontWeight: '800' },

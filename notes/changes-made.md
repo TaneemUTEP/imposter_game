@@ -2,14 +2,15 @@
 
 Chronological record of shipped changes. Add a dated entry here after each meaningful implementation, migration, or deployment. For the current feature map and behavioral details, see [implementation-outline.md](implementation-outline.md).
 
-## Current release snapshot — 2026-11-17
+## Current release snapshot — 2026-11-18
 
 - Git branch: `main`
-- Latest commit: `9449e06 chore: install eslint and configure linting`
+- Latest local commit: `4f042f4 fix: restrict profile visibility and clear deleted names` (not pushed; local branch is ahead of `origin/main`).
 - Production Supabase migrations: `0001` through `0022` are applied.
+- Migration `0023` is local and has not been applied to production.
 - Gameplay implementation commit: `988ee9c feat: complete authoritative imposter gameplay flow`
 - ESLint is installed and `npm run lint` passes.
-- Six scoring-rule unit tests pass. Web export passed before the ESLint-only commit. SQL integration tests have not been run because there is no isolated local database/Docker target.
+- `npm run check` passes, including lint, typecheck, eight unit tests, and web export. SQL integration tests have not been run because Docker Desktop's WSL engine has not started.
 - A Vercel check reported success for the gameplay implementation commit; the deployment status for the later ESLint-only commit was not rechecked.
 
 ## Change history
@@ -51,6 +52,32 @@ Chronological record of shipped changes. Add a dated entry here after each meani
 - Installed `eslint`, `@eslint/js`, and `globals` as development dependencies and updated `package-lock.json`.
 - Added `eslint.config.mjs` for the repository's JavaScript and JSX sources, excluding generated output and dependencies.
 - `npm run lint` now passes.
+
+### 2026-11-18 — Account deletion and profile privacy follow-up (deferred)
+
+- Changed locally: migration `0023` replaces the broad profile-read policy with visibility limited to the signed-in user's own profile and players seated in the same room. A pgTAP invariant was added for the policy. The app now clears its saved guest/display name after successful account deletion.
+- Deferred: complete and verify the account-deletion lifecycle. The current deletion RPC may be blocked by foreign keys from rooms and game history, and its behavior does not match the UI promise to anonymize completed match records. Deleting avatar rows directly from `storage.objects` removes metadata but may leave the actual Storage file orphaned; cleanup should use the Storage API.
+- Follow-up implementation should safely remove the auth identity, profile, and avatar; clean up or transfer active-room ownership; abort or close active games as needed; and retain completed results under a pseudonymous identity. Make the workflow idempotent and retryable so partial failures can be recovered.
+- Verification: `npm run check` passed (lint, typecheck, eight unit tests, web export). The pgTAP database test was not run because Docker Desktop's WSL engine is still starting.
+- Deployment status: migration `0023` has not been applied to production. No production database changes were made for this entry. Full deletion work is intentionally deferred until the database lifecycle can be tested reliably.
+
+### 2026-11-18 — Email password reset
+
+- Changed: email-account sign-in now offers a password reset email request. Supabase redirects the recovery link to the current web-app origin; the app detects the `PASSWORD_RECOVERY` auth event, presents a new-password and confirmation form, and saves the password through Supabase Auth.
+- The reset request confirmation does not reveal whether an email address belongs to an account.
+- Files: `App.js`, `src/lib/supabase.js`, `src/screens/ProfileScreen.js`, and `notes/implementation-outline.md`.
+- Verification: not run in this change.
+- Deployment/configuration: no database migration is required. Production Supabase already allows the deployed web origin in its redirect URL list. Native iOS/Android deep-link handling remains future work; this flow is currently wired for the browser version.
+
+### 2026-11-18 — Room invites and player experience
+
+- Added share controls that create a browser URL or native `imposter://` deep link with the room code. Invite links prefill the code and leave the player in control of joining.
+- Added a device-local list of the four most recent room codes for quick rejoining. The existing join RPC supports returning to the room or joining its active-round waitlist.
+- Added persisted sound, haptic, and reduced-motion settings. A short generated confirmation tone plays when results arrive if sound is enabled; the reveal animation is replaced by a calm status message when reduced motion is enabled.
+- Added responsive compact-width spacing and improved touch targets/screen-reader labels. Added Expo SDK 54-compatible `expo-audio`, `expo-haptics`, and `expo-linking`; configured the native scheme and disabled unused microphone/background-audio capabilities.
+- Files: `App.js`, `app.json`, `package.json`, `package-lock.json`, `src/lib/roomInvites.js`, `src/lib/recentRooms.js`, `src/screens/RoomScreen.js`, `src/screens/ProfileScreen.js`, `src/components/ThemeToggle.js`, `src/theme/ExperienceContext.js`, `assets/sounds/confirm.wav`, and implementation documentation.
+- Verification: `npm run check` passes (lint, typecheck, eight unit tests, and web export). Browser interaction was not manually inspected: the available CUA browser host was unavailable and local port 8081 belongs to an unrelated Python process.
+- Deployment: local changes only; a new native build is required for the `imposter` URL scheme and native audio/haptic modules to be included.
 
 ## Ongoing entry template
 

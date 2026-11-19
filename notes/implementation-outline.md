@@ -1,6 +1,6 @@
 # Imposter App — Implementation Outline
 
-Current map of the implemented product, code, database, and remaining work. This describes the repository and verified release state as of **2026-11-17**. The original product specification remains in [imposter-app-plan.md](imposter-app-plan.md); this file records implementation details and known gaps.
+Current map of the implemented product, code, database, and remaining work. This describes the repository and implementation state as of **2026-11-18**. The original product specification remains in [imposter-app-plan.md](imposter-app-plan.md); this file records implementation details and known gaps.
 
 ## 1. Product at a glance
 
@@ -14,10 +14,11 @@ The application uses Expo, React Native, and React Native Web. Supabase supplies
 
 - A player may enter a display name and create a room or join by code without first creating an email account; guest access uses Supabase anonymous authentication.
 - The display name is saved locally for convenience and is also written to the server profile when the player creates or joins.
-- Account options support email account creation and sign-in. The profile screen supports upgrading a guest identity with email/password, signing out, and requesting account deletion.
+- Account options support email account creation and sign-in. Email sign-in includes a password-recovery email flow and a new-password screen. The profile screen supports upgrading a guest identity with email/password, signing out, and requesting account deletion.
 - Profile editing includes display name, private avatar upload, basic round/imposter statistics, and earned titles.
 - Profile photo selection crops to a square, resizes to at most 512 pixels, converts to JPEG, enforces a 5 MB upload limit, stores it in a private bucket, and loads it with a signed URL.
 - Theme selection is available in the main, room, and profile views.
+- Profile preferences control short game sound effects, haptic feedback, and reduced motion. The reveal roulette becomes a static, announced status when reduced motion is enabled; these choices are stored on the device.
 
 ### Rooms and lobby
 
@@ -27,6 +28,7 @@ The application uses Expo, React Native, and React Native Web. Supabase supplies
 - A room has a maximum capacity of eight across its seated roster and waitlist. A person who joins during an active round gets a queue position and can mark ready for the next round.
 - At the next round start, queued players are assigned open seats. The host can start only after the seated players and promoted queued players are ready.
 - Room creation supports a client command ID for retry behavior. The database records rate-limit counters for create/join operations per authenticated user.
+- Room invites can be shared as a browser URL or native deep link. Opening an invite fills in the room code for the player to review and join; the app also stores up to four recent room codes locally for quick rejoining.
 
 ### Round flow
 
@@ -60,10 +62,13 @@ The client-side reference implementation in `src/lib/gameRules.js` exists for te
 
 | Path | Responsibility |
 |---|---|
-| `App.js` | Landing page, saved guest name, account/profile entry, and room-screen routing. |
+| `App.js` | Landing page, saved guest name, account/profile entry, password-recovery event routing, and room-screen routing. |
 | `src/screens/RoomScreen.js` | Lobby, settings, ready state, role card, clue turn, voting, continuation, reveal, results, and match controls. |
-| `src/screens/ProfileScreen.js` | Guest/account flows, profile editing, avatar upload, statistics, sign-out, and account deletion request. |
-| `src/lib/supabase.js` | Supabase client and RPC wrappers for auth, rooms, rounds, votes, maintenance, and profiles. |
+| `src/screens/ProfileScreen.js` | Guest/account flows, password reset, profile editing, avatar upload, statistics, sign-out, and account deletion request. |
+| `src/lib/supabase.js` | Supabase client and auth/RPC wrappers for password recovery, rooms, rounds, votes, maintenance, and profiles. |
+| `src/lib/roomInvites.js` | Shareable browser/native invite URLs and invite-code parsing. |
+| `src/lib/recentRooms.js` | Device-local recent room code storage. |
+| `src/theme/ExperienceContext.js` | Persisted sound, haptic, and reduced-motion preferences. |
 | `src/lib/gameRules.js` | Pure reference scorer used by unit tests; not the production scoring authority. |
 | `src/components/` | Shared buttons, text fields, avatar, and theme control. |
 | `src/theme/` | Color palettes and theme context. |
@@ -139,6 +144,6 @@ Database tests must target a local Supabase stack or a dedicated staging project
 - Create/use an isolated Supabase test target (local Docker or separate staging project), then run migration/integration tests against it.
 - Add and run multi-client browser tests, including eight players, concurrent join/vote changes, reconnect, waitlist promotion, and all scoring modes.
 - Perform a real browser UI/runtime check and iOS/Android device checks.
-- Verify account deletion and anonymization behavior against actual foreign-key/cascade rules; implement password reset if required by product scope.
+- Verify account deletion and anonymization behavior against actual foreign-key/cascade rules; add and verify native deep-link handling for password recovery before relying on the reset flow in iOS/Android builds.
 - Finish the release checklist: app icons/splash and permissions, EAS development/preview builds, privacy/terms/support, store metadata, and submission requirements.
 - Reconcile older documentation/checklists that still say migrations are pending, the word pool is only a starter set, or ESLint is unavailable.

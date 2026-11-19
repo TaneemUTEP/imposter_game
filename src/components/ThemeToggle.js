@@ -11,7 +11,7 @@ export function ThemeToggle() {
       accessibilityRole="button"
       accessibilityLabel={`Switch to ${nextMode} theme`}
       onPress={toggleTheme}
-      style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card }}
+      style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.card }}
     >
       <Text style={{ color: palette.ink, fontSize: 12, fontWeight: '800' }}>{mode === 'light' ? '🌙 Dark' : '☀️ Light'}</Text>
     </TouchableOpacity>
