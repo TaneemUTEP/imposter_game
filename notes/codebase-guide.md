@@ -201,3 +201,13 @@ Production has migrations through `0022` applied; migration `0023` is prepared l
 - `delete_my_account()` deletes avatar rows directly from `storage.objects`; this removes metadata but can leave the underlying file orphaned. Supabase object removal must use the Storage API.
 - Account deletion and anonymization need database tests against real foreign-key behavior before deployment.
 - Email password-reset UI, comprehensive E2E multiplayer automation, real-device native verification, and store release preparation remain unfinished.
+
+## 9. Custom word packs
+
+- `src/screens/WordPacksScreen.js` provides metadata-only public browsing, an account-gated manual editor, owner management, share-link previews/copying, reports, and the moderator queue.
+- `src/lib/supabase.js` wraps the pack RPCs. The client never queries pack-entry or match-pool tables directly.
+- `src/lib/roomInvites.js` parses `?pack=<uuid>` links alongside room invites; `App.js` routes those links into the pack screen.
+- `RoomScreen.js` exposes custom pack selection to the host, beside built-in categories, and displays selected pack names in the lobby.
+- Migrations `0024`–`0026` implement ownership, bounded input, sharing, moderation, pack selection, and the frozen private match pool. A match keeps its pool if its source pack later changes or is deleted; a newly starting match revalidates that each selected pack remains eligible.
+- Moderator permissions come only from trusted Supabase `app_metadata.role = word_pack_moderator`; never grant this role through a client RPC.
+- The production project has not received these migrations. Apply them to the hosted project before deploying a client build that calls the new RPCs.

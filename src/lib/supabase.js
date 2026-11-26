@@ -96,9 +96,75 @@ export async function setReady(roomId, ready) {
 }
 
 /** Change host-configurable scoring, imposter count, and word categories in lobby. */
-export async function updateRoomSettings(roomId, mode, imposters, categories) {
-  const { error } = await supabase.rpc('update_room_settings', { p_room: roomId, p_mode: mode, p_imposters: imposters, p_categories: categories });
+export async function updateRoomSettings(roomId, mode, imposters, categories, packIds = []) {
+  const { error } = await supabase.rpc('update_room_settings', { p_room: roomId, p_mode: mode, p_imposters: imposters, p_categories: categories, p_pack_ids: packIds });
   if (error) throw error;
+}
+
+/** Metadata-only public library and the signed-in user's private pack list. */
+export async function listWordPacks(search = '') {
+  const { data, error } = await supabase.rpc('list_word_packs', { p_search: search || null });
+  if (error) throw error;
+  return data || [];
+}
+
+/** Owner-only pack content, delivered through a permission-checked RPC. */
+export async function getWordPack(packId) {
+  const { data, error } = await supabase.rpc('get_word_pack', { p_pack: packId });
+  if (error) throw error;
+  return data;
+}
+
+export async function saveWordPack(packId, name, entries) {
+  const { data, error } = await supabase.rpc('save_word_pack', { p_pack: packId || null, p_name: name, p_entries: entries });
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteWordPack(packId) {
+  const { error } = await supabase.rpc('delete_word_pack', { p_pack: packId });
+  if (error) throw error;
+}
+
+export async function submitWordPack(packId) {
+  const { data, error } = await supabase.rpc('submit_word_pack', { p_pack: packId });
+  if (error) throw error;
+  return data;
+}
+
+export async function setWordPackShare(packId, enabled) {
+  const { data, error } = await supabase.rpc('set_word_pack_share', { p_pack: packId, p_enabled: enabled });
+  if (error) throw error;
+  return data;
+}
+
+export async function getSharedWordPack(token) {
+  const { data, error } = await supabase.rpc('get_shared_word_pack', { p_token: token });
+  if (error) throw error;
+  return data;
+}
+
+export async function copySharedWordPack(token) {
+  const { data, error } = await supabase.rpc('copy_shared_word_pack', { p_token: token });
+  if (error) throw error;
+  return data;
+}
+
+export async function reportWordPack(packId, reason) {
+  const { error } = await supabase.rpc('report_word_pack', { p_pack: packId, p_reason: reason });
+  if (error) throw error;
+}
+
+export async function listWordPackModeration() {
+  const { data, error } = await supabase.rpc('list_word_pack_moderation');
+  if (error) throw error;
+  return data || [];
+}
+
+export async function moderateWordPack(packId, action, note = '') {
+  const { data, error } = await supabase.rpc('moderate_word_pack', { p_pack: packId, p_action: action, p_note: note });
+  if (error) throw error;
+  return data;
 }
 
 /** Ask the server to create the next round, snapshot its roster, and assign roles. */

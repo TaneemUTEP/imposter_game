@@ -106,6 +106,12 @@ All migrations through `0022` are recorded as applied to the linked production S
 | `0020_retry_safe_voting.sql` | Made ballot edits phase-locked and continuation choices editable until deadline; made deadline advancement idempotent. |
 | `0021_private_room_realtime.sql` | Added private room channel policies and Realtime publication for room-state tables. |
 | `0022_waitlist_leave_cleanup.sql` | Added waitlist removal, safe host transfer when leaving, and time-aware private role data. |
+| `0023_restrict_profile_reads.sql` | Restricted profile reads to self and room peers. |
+| `0024_custom_word_packs.sql` | Added private pack metadata/entries, sharing, reporting/moderation, lobby selection, private frozen match pools, and RPC-only pack access. |
+| `0025_word_pack_resubmission.sql` | Made submission idempotent when an edited or rejected pack is already pending. |
+| `0026_validate_selected_packs.sql` | Revalidates selected pack status and pair count as a match starts, while active matches retain their private word snapshot. |
+
+Migrations 0024–0026 are applied to the local Supabase database only. They have not been pushed to production.
 
 ## 7. Security and data boundaries
 
@@ -129,11 +135,11 @@ All migrations through `0022` are recorded as applied to the linked production S
 | Command/check | Current status |
 |---|---|
 | `npm run web` | Starts the Expo web development server. |
-| `npm run build:web` | Passed on the gameplay implementation before the ESLint-only change. |
+| `npm run build:web` | Passed with the custom word packs UI. |
 | `npm run lint` | Passes with ESLint 10 flat config. |
 | `npm run typecheck` | Exits successfully, but the project is JavaScript and `checkJs` is disabled; this is not strict JavaScript type checking. |
-| `npm run test:unit` | Six tests pass for the reference scoring rules. |
-| `npm run test:integration` | Not run: this requires an isolated local Supabase database. |
+| `npm run test:unit` | Eight tests pass for the reference scoring rules. |
+| `npm run test:integration` | Passed locally: 21 pgTAP checks across gameplay and word-pack invariants. |
 | `npm run test:e2e` | Script is present, but Playwright/eight-session test coverage is not installed or verified. |
 | Native iOS/Android run/build | Expo configuration exists; real-device and store-build verification remains. |
 
@@ -141,9 +147,16 @@ Database tests must target a local Supabase stack or a dedicated staging project
 
 ## 10. Remaining work
 
-- Create/use an isolated Supabase test target (local Docker or separate staging project), then run migration/integration tests against it.
+- Keep migrations 0024–0025 local until production migration approval and client deployment are coordinated.
 - Add and run multi-client browser tests, including eight players, concurrent join/vote changes, reconnect, waitlist promotion, and all scoring modes.
 - Perform a real browser UI/runtime check and iOS/Android device checks.
 - Verify account deletion and anonymization behavior against actual foreign-key/cascade rules; add and verify native deep-link handling for password recovery before relying on the reset flow in iOS/Android builds.
 - Finish the release checklist: app icons/splash and permissions, EAS development/preview builds, privacy/terms/support, store metadata, and submission requirements.
 - Reconcile older documentation/checklists that still say migrations are pending, the word pool is only a starter set, or ESLint is unavailable.
+# Custom word packs
+
+The custom pack feature is implemented by migration 0024 and the small resubmission fix in 0025. Account holders can author up to 200 word/hint pairs, edit, delete, share by revocable link, or submit packs to a moderator. Pack names are limited to 1–40 characters, words to 1–80, and hints to 1–160. Packs need at least 10 valid pairs to play, share, or submit. Packs become publicly searchable only after approval; reports move an approved pack into review and hide it from the public library. Guests can browse approved packs, use those packs in a room, and preview shared links. Saving a shared copy and managing packs requires an account.
+
+Room hosts can select any combination of built-in categories and up to ten eligible private or approved public packs, with at least one source selected. At the start of a match, the server freezes the selected word/hint pairs in a private match pool. Room snapshots return only pack IDs and names. Words remain private and are delivered only through the existing private role RPC. Active matches keep their frozen words after a pack is edited, reported, unpublished, or deleted.
+
+Moderator access is assigned by trusted Supabase `app_metadata.role = word_pack_moderator`. Moderators can review submissions/reports, approve, reject, or unpublish. The client never assigns this role. The editor supports manual pair entry only; bulk import, pack images, and generated content are out of scope.

@@ -2,15 +2,15 @@
 
 Chronological record of shipped changes. Add a dated entry here after each meaningful implementation, migration, or deployment. For the current feature map and behavioral details, see [implementation-outline.md](implementation-outline.md).
 
-## Current release snapshot — 2026-11-18
+## Current release snapshot — 2026-11-19
 
 - Git branch: `main`
 - Latest local commit: `4f042f4 fix: restrict profile visibility and clear deleted names` (not pushed; local branch is ahead of `origin/main`).
 - Production Supabase migrations: `0001` through `0022` are applied.
-- Migration `0023` is local and has not been applied to production.
+- Migrations `0023` through `0026`, including custom packs, remain local and have not been applied to production.
 - Gameplay implementation commit: `988ee9c feat: complete authoritative imposter gameplay flow`
 - ESLint is installed and `npm run lint` passes.
-- `npm run check` passes, including lint, typecheck, eight unit tests, and web export. SQL integration tests have not been run because Docker Desktop's WSL engine has not started.
+- `npm run check` passes, including lint, typecheck, eight unit tests, and web export. Local SQL integration tests pass (21 pgTAP checks).
 - A Vercel check reported success for the gameplay implementation commit; the deployment status for the later ESLint-only commit was not rechecked.
 
 ## Change history
@@ -80,6 +80,14 @@ Chronological record of shipped changes. Add a dated entry here after each meani
 - Deployment: local changes only; a new native build is required for the `imposter` URL scheme and native audio/haptic modules to be included.
 
 ## Ongoing entry template
+
+### 2026-11-19 — Custom word packs
+
+- Changed: Added manual custom word-pack authoring, owner library, public searchable metadata, revocable share links and copy, reporting, moderator review, and lobby selection alongside built-in categories. The match server freezes selected secret word/hint pairs privately at match start.
+- Why: Add community-customizable secret words without exposing answers in public browsing, room snapshots, or client table reads.
+- Files/migrations: `src/screens/WordPacksScreen.js`, `src/lib/supabase.js`, `src/lib/roomInvites.js`, `App.js`, `src/screens/RoomScreen.js`, `supabase/migrations/0024_custom_word_packs.sql`–`0026_validate_selected_packs.sql`, `tests/integration/word_packs.test.sql`, `README.md`, and the notes in this folder.
+- Verification: Local migrations 0024–0026 applied; `npm run test:integration` passed 22 pgTAP checks. `npm run check` passed lint, typecheck, eight unit tests, and web export.
+- Deployment or migration status: Local Supabase only; no production migration, Git push, or deployment performed.
 
 Copy this section when recording the next change:
 

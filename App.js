@@ -13,7 +13,8 @@ import { RoomScreen } from './src/screens/RoomScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import * as Linking from 'expo-linking';
 import { getRecentRooms, rememberRoom } from './src/lib/recentRooms';
-import { roomCodeFromUrl } from './src/lib/roomInvites';
+import { roomCodeFromUrl, wordPackTokenFromUrl } from './src/lib/roomInvites';
+import { WordPacksScreen } from './src/screens/WordPacksScreen';
 
 const NAME_KEY = 'imposter.player-name';
 
@@ -37,6 +38,8 @@ function AppContent() {
   const [room, setRoom] = useState(null);
   const [busy, setBusy] = useState(false);
   const [showProfile,setShowProfile]=useState(false);
+  const [showWordPacks,setShowWordPacks]=useState(false);
+  const [sharedPackToken,setSharedPackToken]=useState(null);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [recentRooms, setRecentRooms] = useState([]);
 
@@ -44,6 +47,8 @@ function AppContent() {
     getRecentRooms().then(setRecentRooms);
     const acceptInvite = url => {
       const roomCode = roomCodeFromUrl(url);
+      const packToken = wordPackTokenFromUrl(url);
+      if (packToken) { setSharedPackToken(packToken); setShowWordPacks(true); }
       if (roomCode) {
         setCode(roomCode);
         setMessage('Invite opened. Add your name, then join the room.');
@@ -115,10 +120,11 @@ function AppContent() {
   }
 
   if(showProfile)return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper}/><ProfileScreen initialName={name} recoveryMode={passwordRecovery} onRecoveryComplete={() => setPasswordRecovery(false)} onAccountReady={useAccountName} onAccountDeleted={clearSavedName} onClose={()=>setShowProfile(false)}/></SafeAreaView>;
+  if(showWordPacks)return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper}/><WordPacksScreen initialShareToken={sharedPackToken} onAccount={()=>setShowProfile(true)} onClose={()=>{setShowWordPacks(false);setSharedPackToken(null);}}/></SafeAreaView>;
   if (room) return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper} /><RoomScreen room={room} onLeave={() => setRoom(null)} /></SafeAreaView>;
 
   return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper} /><ScrollView contentContainerStyle={[styles.page,{paddingHorizontal:width<390?16:24}]}>
-    <View style={styles.topbar}><View style={styles.brandMark}><Text style={styles.brandEmoji}>🕵️</Text></View><Text style={[styles.brand,width<390&&{fontSize:10,letterSpacing:0.3}]}>WHO'S THE IMPOSTER?</Text><ThemeToggle /><TouchableOpacity accessibilityRole="button" onPress={()=>setShowProfile(true)} style={styles.profileButton}><Avatar size={30} /><Text style={styles.profileButtonText}>Account</Text></TouchableOpacity></View>
+    <View style={styles.topbar}><View style={styles.brandMark}><Text style={styles.brandEmoji}>🕵️</Text></View><Text style={[styles.brand,width<390&&{fontSize:10,letterSpacing:0.3}]}>WHO'S THE IMPOSTER?</Text><ThemeToggle /><TouchableOpacity accessibilityRole="button" onPress={()=>setShowWordPacks(true)} style={styles.profileButton}><Text style={styles.profileButtonText}>Word packs</Text></TouchableOpacity><TouchableOpacity accessibilityRole="button" onPress={()=>setShowProfile(true)} style={styles.profileButton}><Avatar size={30} /><Text style={styles.profileButtonText}>Account</Text></TouchableOpacity></View>
     <View style={styles.hero}><View style={styles.heroTag}><Text style={styles.heroTagText}>A LITTLE BLUFF GOES A LONG WAY</Text></View><Text style={[styles.title,width<390&&{fontSize:36,lineHeight:41}]}>One word.{ '\n' }One secret.{ '\n' }Who’s faking it?</Text><Text style={styles.subtitle}>Everyone gets the same secret word. Well… almost everyone.</Text>
       <View style={styles.scene}><View style={[styles.person, styles.personOne]}><Text style={styles.personFace}>😎</Text></View><View style={[styles.person, styles.personTwo]}><Text style={styles.personFace}>🤔</Text></View><View style={[styles.person, styles.personThree]}><Text style={styles.personFace}>😈</Text></View><View style={[styles.person, styles.personFour]}><Text style={styles.personFace}>🧐</Text></View><View style={styles.secretCard}><Text style={styles.secretLabel}>THE SECRET WORD</Text><Text style={styles.secretWord}>?????</Text><Text style={styles.secretHint}>One of you doesn’t know it</Text></View><View style={styles.sparkle}><Text>✦</Text></View><View style={styles.sparkleTwo}><Text>✳</Text></View></View>
     </View>

@@ -48,3 +48,10 @@ export function roomCodeFromUrl(url) {
   const code = String(parsed.queryParams?.room || parsed.queryParams?.code || '').toUpperCase();
   return /^[A-HJ-NP-Z2-9]{6}$/.test(code) ? code : '';
 }
+
+/** Extract a shared word-pack token from web or native deep links. */
+export function wordPackTokenFromUrl(url) {
+  if (!url) return null;
+  const token = String(Linking.parse(url).queryParams?.pack || '');
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token) ? token : null;
+}
