@@ -5,7 +5,8 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { ActionButton } from '../components/ActionButton';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { getAuthErrorMessage } from '../lib/authErrors';
-import { createEmailAccount, requestPasswordReset, signInWithEmail, supabase } from '../lib/supabase';
+import { createEmailAccount, getCurrentSession, requestPasswordReset, signInWithEmail, signOutAccount, updateAccountPassword, upgradeGuestAccount } from '../lib/authApi';
+import { deleteMyAccount, getMyProfile, getProfileAvatarUrl, updateMyProfile, uploadProfileAvatar } from '../lib/profileApi';
 import { useTheme } from '../theme/ThemeContext';
 import { useExperience } from '../theme/ExperienceContext';
 
@@ -36,27 +37,19 @@ export function ProfileScreen({ initialName = '', recoveryMode = false, onRecove
 
   /** Load the persisted auth session, profile metrics, and a signed avatar URL. */
   async function loadProfile() {
-    if (!supabase) {
-      setMessage('Online accounts are not configured yet. Please try again later.');
-      setLoading(false);
-      return;
-    }
     try {
-      const { data: { session: currentSession }, error: sessionError } = await supabase.auth.getSession();
-      if (sessionError) throw sessionError;
+      const currentSession = await getCurrentSession();
       setSession(currentSession);
       if (!currentSession) {
         setProfile(null);
         setLoading(false);
         return;
       }
-      const { data, error } = await supabase.rpc('get_my_profile');
-      if (error) throw error;
+      const data = await getMyProfile();
       setProfile(data);
       setName(data?.display_name || currentSession.user.user_metadata?.display_name || initialName);
       if (data?.avatar_path) {
-        const { data: signed } = await supabase.storage.from('avatars').createSignedUrl(data.avatar_path, 3600);
-        setPhoto(signed?.signedUrl || null);
+        setPhoto(await getProfileAvatarUrl(data.avatar_path));
       }
     } catch (error) {
       setMessage(getAuthErrorMessage(error));
@@ -114,8 +107,7 @@ export function ProfileScreen({ initialName = '', recoveryMode = false, onRecove
     setBusy(true);
     setMessage('');
     try {
-      const { data: { user }, error } = await supabase.auth.updateUser({ password });
-      if (error) throw error;
+      const user = await updateAccountPassword(password);
       onRecoveryComplete?.();
       onAccountReady(user?.user_metadata?.display_name || name);
     } catch (error) {
@@ -134,8 +126,7 @@ export function ProfileScreen({ initialName = '', recoveryMode = false, onRecove
     setBusy(true);
     setMessage('');
     try {
-      const { error } = await supabase.rpc('update_my_profile', { p_name: name.trim() });
-      if (error) throw error;
+      await updateMyProfile(name);
       setMessage('Name saved.');
       await loadProfile();
     } catch (error) {
@@ -164,12 +155,7 @@ export function ProfileScreen({ initialName = '', recoveryMode = false, onRecove
       const processed = await ImageManipulator.manipulateAsync(asset.uri, [{ resize: { width: 512, height: 512 } }], { compress: 0.82, format: ImageManipulator.SaveFormat.JPEG });
       const blob = await (await fetch(processed.uri)).blob();
       if (blob.size > 5 * 1024 * 1024) throw new Error('Photo must be smaller than 5 MB.');
-      const { data: { user } } = await supabase.auth.getUser();
-      const path = `${user.id}/avatar.jpg`;
-      const { error } = await supabase.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg', upsert: true });
-      if (error) throw error;
-      const { error: profileError } = await supabase.from('profiles').update({ avatar_path: path }).eq('id', user.id);
-      if (profileError) throw profileError;
+      await uploadProfileAvatar(blob);
       setMessage('Profile photo updated.');
       await loadProfile();
     } catch (error) {
@@ -184,8 +170,7 @@ export function ProfileScreen({ initialName = '', recoveryMode = false, onRecove
     setBusy(true);
     setMessage('');
     try {
-      const { error } = await supabase.auth.updateUser({ email: email.trim(), password });
-      if (error) throw error;
+      await upgradeGuestAccount(email, password);
       setMessage('We sent a verification email. Confirm it to secure this guest profile and keep its stats.');
     } catch (error) {
       setMessage(getAuthErrorMessage(error));
@@ -196,7 +181,7 @@ export function ProfileScreen({ initialName = '', recoveryMode = false, onRecove
 
   /** Clear the current auth session and return to the landing page. */
   async function signOut() {
-    await supabase.auth.signOut();
+    await signOutAccount();
     onClose();
   }
 
@@ -205,9 +190,8 @@ export function ProfileScreen({ initialName = '', recoveryMode = false, onRecove
     const remove = async () => {
       setBusy(true);
       try {
-        const { error } = await supabase.rpc('delete_my_account');
-        if (error) throw error;
-        await supabase.auth.signOut();
+        await deleteMyAccount();
+        await signOutAccount();
         onAccountDeleted();
         onClose();
       } catch (error) {

@@ -12,9 +12,9 @@ This guide maps the tracked repository, explains what each code area owns, and d
 ├── src/                    Expo client source
 │   ├── components/         Reusable controls
 │   ├── lib/                Supabase, local storage, invites, and pure rules
-│   ├── screens/            Landing-room, profile, and word-pack UI
+│   ├── screens/            Room coordinator and focused lobby/phase, profile, and word-pack UI
 │   └── theme/              Colors, theme, and accessibility preferences
-├── supabase/               Local config and ordered SQL migrations
+├── supabase/               Local config, ordered SQL migrations, and Edge Functions
 ├── tasks/                  Active engineering follow-ups
 └── tests/                  Unit, database integration, and browser tests
 ```
@@ -54,7 +54,7 @@ The file list below covers all files tracked by Git. `node_modules/`, `.expo/`, 
 
 | File | Purpose |
 |---|---|
-| `server/contracts/game.js` | Framework-independent reference validators/scorers. It is not called by the live app; PostgreSQL remains authoritative. Keep it aligned with the SQL rules if it is used or expanded. |
+| `server/contracts/game.js` | Framework-independent test/reference validators and scorer. It is not called by the live app; PostgreSQL remains authoritative. Unit parity tests compare it to the JavaScript scorer, while a shared SQL fixture verifies database scores. |
 
 ## Client source
 
@@ -75,15 +75,30 @@ The file list below covers all files tracked by Git. `node_modules/`, `.expo/`, 
 | `gameRules.js` | Pure CommonJS reference scorer used by unit tests; not used to persist live results. |
 | `recentRooms.js` | Validates and stores the four most recent room codes on the device. |
 | `roomInvites.js` | Creates web/native invite links, invokes platform sharing/clipboard fallback, and parses room/pack tokens. |
-| `supabase.js` | Builds the public-key Supabase client, manages guest/email auth, and wraps room, game, profile-support, and word-pack RPCs. It should stay a thin transport boundary. |
+| `supabase.js` | Compatibility barrel that preserves established imports while the client wrappers are split by domain. |
+| `supabaseClient.js` | Creates the shared Supabase client from public Expo environment variables. |
+| `rpc.js` | Shared RPC boundary: handles unconfigured backend state and emits sanitized operation/code/status telemetry on failures. |
+| `clientTelemetry.js` | Allowlisted RPC-failure and room-phase events; never logs request payloads, player identifiers, or raw backend messages. |
+| `telemetry.js` | Sends allowlisted client events to the Supabase Edge Function and keeps telemetry delivery failures from interrupting gameplay. |
+| `authApi.js` | Guest sessions, email registration/sign-in, and password-reset calls. |
+| `roomApi.js` | Room creation/join, snapshots, settings, readiness, presence maintenance, and leave commands. |
+| `roundApi.js` | Round creation, private roles, clues, ballots, continuation, reveal, and match completion commands. |
+| `wordPackApi.js` | Word-pack browsing, editing, sharing, reports, and moderation RPCs. |
+| `profileApi.js` | Owner-checked profile RPCs, private avatar storage/signing, and account deletion RPC. |
 
 ### `src/screens/`
 
 | File | Purpose |
 |---|---|
 | `ProfileScreen.js` | Email sign-up/sign-in/recovery, guest upgrade, display name, private avatar, stats, and account deletion UI. Deletion/cascade behavior remains a known item for isolated review. |
-| `RoomScreen.js` | Lobby and complete round UI. It refreshes authorized room snapshots, fetches the current player's private role separately, calls game RPCs, and uses Realtime plus polling. Never put secrets in shared snapshots. |
+| `RoomScreen.js` | Room coordinator: refreshes authorized room snapshots, fetches the current player's private role separately, calls game RPCs, and reconciles Realtime with polling. It owns shared game state and passes data/actions to presentation panels. Never put secrets in shared snapshots. |
 | `WordPacksScreen.js` | Pack browsing, editing, sharing, copy, report, and moderator-review UI. Secret pairs are read/written through permission-checked RPCs. |
+
+### `src/screens/room/`
+
+| File | Purpose |
+|---|---|
+| `RoomPanels.js` | Lobby panel, active-round container, and focused role, clue, voting, continuation, reveal, and results phase components. These components receive snapshots and callbacks from `RoomScreen`; server state, RPC orchestration, and phase rules stay in the coordinator/database. |
 
 ### `src/theme/`
 
@@ -98,6 +113,8 @@ The file list below covers all files tracked by Git. `node_modules/`, `.expo/`, 
 | File | Purpose |
 |---|---|
 | `supabase/config.toml` | Local Supabase Auth/API/database settings. It does not modify hosted project settings. |
+| `supabase/functions/report-client-event/index.ts` | JWT-protected telemetry endpoint; validates events and writes only sanitized fields to Supabase Function logs. Deploy separately with the Supabase CLI. |
+| `supabase/functions/report-client-event/validation.mjs` | Shared event allowlist and validation used by the Edge Function and unit tests. |
 
 Migrations run in ascending order. Later migrations replace earlier RPC definitions; review the final function definition across the sequence, not just its first occurrence.
 
@@ -130,24 +147,30 @@ Migrations run in ascending order. Later migrations replace earlier RPC definiti
 | `0025_word_pack_resubmission.sql` | Makes eligible pack resubmission idempotent. |
 | `0026_validate_selected_packs.sql` | Revalidates selected packs when a match is created. |
 | `0027_fix_round_word_categories.sql` | Fixes category-array matching in `start_round`, which otherwise prevented new matches from loading the selected word pool. |
+| `0028_expire_inactive_rooms.sql` | Closes rooms with no member heartbeat for one hour, aborts unfinished rounds, retains match history, and schedules the cleanup job. |
 
-The local stack in this workspace has migrations through `0027`. Production migration status must be checked against the linked project before a release; this guide does not claim a production deployment state.
+The local stack in this workspace has migrations through `0028`. Production migration status must be checked against the linked project before a release; this guide does not claim a production deployment state.
 
 ## Tests and test commands
 
 | File | Purpose |
 |---|---|
 | `tests/unit/gameRules.test.js` | Node built-in tests for scorer boundaries, multiple imposters, and invalid ballots. |
+| `tests/unit/clientTelemetry.test.js` | Checks RPC/phase telemetry allowlists and verifies sensitive error text is excluded. |
 | `tests/integration/gameplay_invariants.test.sql` | pgTAP checks for gameplay schema/security/seed invariants. |
 | `tests/integration/word_packs.test.sql` | pgTAP checks for pack tables, access boundaries, and validation trigger. |
 | `tests/integration/full_game.test.sql` | Transaction-rolled-back four-player RPC simulation from room creation through match finish. |
+| `tests/integration/room_cleanup.test.sql` | Checks one-hour inactivity closure, active-round abort, retained match rows, and live-room exclusion. |
+| `tests/integration/scoring_parity.test.sql` | Checks all three SQL scoring modes against the shared JavaScript reference fixture and verifies finalization retries. |
+| `tests/integration/recovery_invariants.test.sql` | Checks stale-host handoff, retried heartbeat/reconciliation, host and player departure during rounds, and reconnect-style authoritative snapshots. |
 | `tests/e2e/landing.spec.js` | Chromium smoke tests for landing-page room controls and missing-name feedback. |
+| `tests/e2e/room-phases.spec.js` | Single-browser mocked-backend walkthrough of every phase, app foreground refresh, and sanitized telemetry delivery. |
 
 | Command | What it runs |
 |---|---|
 | `npm run lint` | ESLint over the source and config files. |
 | `npm run typecheck` | TypeScript compiler check; JS `checkJs` is disabled. |
-| `npm run test:unit` | Fast pure-rule unit tests. |
+| `npm run test:unit` | Pure game-rule parity and sanitized-telemetry unit tests. |
 | `npm run test:integration` | pgTAP against the local Supabase database; start local Supabase first. Never point this test set at production. |
 | `npm run test:e2e` | Playwright Chromium tests; installs/uses a local Expo web server in offline mode. Install browser once with `npx playwright install chromium`. |
 | `npm run build:web` | Production Expo static export into ignored `dist/`. |
@@ -170,6 +193,6 @@ The UI may show shared roster/clues/progress, but role/word data remains private
 
 - The local database test wraps its fixtures in a transaction and rolls them back. The full-game SQL simulation exercises RPC behavior, not several simultaneous browser sessions.
 - Playwright currently smoke-tests the landing page; true four/eight-browser online multiplayer, disconnect/reconnect, and native-device play require further coverage.
-- `reconcile_room` runs when a connected client calls `maintainRoom`; it is not a scheduled cleanup job.
+- A scheduled database job closes rooms after one hour without a member heartbeat; active rounds are aborted and completed match rows are retained.
 - Account deletion and historical foreign-key behavior have not been fully verified. Keep deletion testing isolated and review how rooms and completed game records reference the user before changing that flow.
 - `.env`, generated exports, package installation folders, and local Supabase branch metadata are intentionally excluded from the tracked source map.

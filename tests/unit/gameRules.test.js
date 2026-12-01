@@ -131,3 +131,26 @@ test('rejects invalid rosters, duplicate voters, and self-votes', () => {
     { voterId: 'B', suspects: ['D'] }, { voterId: 'C', suspects: ['D'] },
   ] }), /BALLOT_INVALID/);
 });
+
+test('reference contract scoring agrees with the tested scorer for every mode', async () => {
+  const { scoreRound } = await import('../../server/contracts/game.js');
+  const ballotsByVoter = Object.fromEntries(ballots.map(({ voterId, suspects }) => [voterId, suspects]));
+
+  for (const mode of ['team', 'partial', 'deception']) {
+    const actual = calculateRoundResults({ players, imposters, ballots, mode });
+    const reference = scoreRound({ players, imposters, ballots: ballotsByVoter, mode });
+
+    for (const player of players) {
+      assert.equal(reference.points[player], actual[player].pointsHalfUnits / 2, `${mode} score for ${player}`);
+    }
+    for (const imposter of imposters) {
+      assert.equal(reference.caught[imposter], actual[imposter].caught, `${mode} catch status for ${imposter}`);
+      assert.equal(reference.hits[imposter], actual[imposter].hits, `${mode} civilian votes for ${imposter}`);
+      assert.equal(reference.fooled[imposter], actual[imposter].fooled, `${mode} fooled count for ${imposter}`);
+    }
+  }
+
+  const incompleteBallots = { ...ballotsByVoter };
+  delete incompleteBallots.H;
+  assert.throws(() => scoreRound({ players, imposters, ballots: incompleteBallots, mode: 'team' }), /BALLOT_INVALID/);
+});

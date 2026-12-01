@@ -14,3 +14,19 @@ test('explains that a name is required before creating a room', async ({ page })
 
   await expect(page.getByRole('alert')).toContainText('Add your name first');
 });
+
+test('keeps room entry usable on a narrow mobile viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/');
+
+  await expect(page.getByRole('textbox', { name: 'Your name' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Six-character room code' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Join' })).toBeVisible();
+});
+
+test('theme control exposes its updated accessible name after switching', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+
+  await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
+});

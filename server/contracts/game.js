@@ -1,7 +1,7 @@
 /**
- * Reference game-contract helpers. The React Native app currently calls
- * Supabase RPCs directly and does not import this module; PostgreSQL remains
- * authoritative. Keep these helpers aligned if a server caller is added.
+ * TEST/REFERENCE ONLY contract helpers. The React Native app calls Supabase
+ * RPCs directly and does not import this module; PostgreSQL remains the only
+ * production game authority. Keep the overlapping rules aligned by tests.
  */
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 8;
@@ -30,8 +30,24 @@ export function normalizeClue(value, secretWord) {
 
 /** Compute reference points/catch counts; persisted production scores come from SQL. */
 export function scoreRound({ players, imposters, ballots, mode }) {
+  if (!Array.isArray(players) || players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('ROOM_SIZE_INVALID');
+  if (!Array.isArray(imposters) || imposters.length < 1 || imposters.length > MAX_IMPOSTERS || imposters.length >= players.length) {
+    throw new Error('IMPOSTER_COUNT_INVALID');
+  }
+  if (!['team', 'partial', 'deception'].includes(mode)) throw new Error('SCORING_MODE_INVALID');
+  const playersSet = new Set(players);
   const impostersSet = new Set(imposters);
-  if (impostersSet.size === 0 || impostersSet.size >= players.length) throw new Error('IMPOSTER_COUNT_INVALID');
+  if (playersSet.size !== players.length || impostersSet.size !== imposters.length || imposters.some(id => !playersSet.has(id))) {
+    throw new Error('ROUND_ROSTER_INVALID');
+  }
+  if (!ballots || typeof ballots !== 'object' || Array.isArray(ballots) || Object.keys(ballots).length !== players.length) {
+    throw new Error('BALLOT_INVALID');
+  }
+  for (const voter of players) {
+    const picks = ballots[voter];
+    if (!Array.isArray(picks) || picks.length !== impostersSet.size || new Set(picks).size !== picks.length ||
+        picks.some(id => id === voter || !playersSet.has(id))) throw new Error('BALLOT_INVALID');
+  }
   const civilians = players.filter(id => !impostersSet.has(id));
   const hits = Object.fromEntries([...impostersSet].map(id => [id, 0]));
   for (const voter of civilians) {

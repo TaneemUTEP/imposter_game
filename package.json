@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:unit": "node --test tests/unit/*.test.js",
-    "test:integration": "supabase test db tests/integration/gameplay_invariants.test.sql tests/integration/word_packs.test.sql tests/integration/full_game.test.sql",
+    "test:integration": "supabase test db tests/integration/gameplay_invariants.test.sql tests/integration/word_packs.test.sql tests/integration/full_game.test.sql tests/integration/room_cleanup.test.sql tests/integration/scoring_parity.test.sql tests/integration/recovery_invariants.test.sql",
     "test:e2e": "playwright test",
     "test:all": "npm run check && npm run test:integration && npm run test:e2e",
     "build:web": "expo export --platform web",

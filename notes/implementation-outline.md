@@ -63,9 +63,14 @@ The client-side reference implementation in `src/lib/gameRules.js` exists for te
 | Path | Responsibility |
 |---|---|
 | `App.js` | Landing page, saved guest name, account/profile entry, password-recovery event routing, and room-screen routing. |
-| `src/screens/RoomScreen.js` | Lobby, settings, ready state, role card, clue turn, voting, continuation, reveal, results, and match controls. |
+| `src/screens/RoomScreen.js` | Room coordinator for snapshots, private role loading, server commands, and shared UI state. |
+| `src/screens/room/RoomPanels.js` | Lobby and active-round panels with focused role, clue, voting, continuation, reveal, and results phase components. |
 | `src/screens/ProfileScreen.js` | Guest/account flows, password reset, profile editing, avatar upload, statistics, sign-out, and account deletion request. |
-| `src/lib/supabase.js` | Supabase client and auth/RPC wrappers for password recovery, rooms, rounds, votes, maintenance, and profiles. |
+| `src/lib/supabase.js` | Compatibility export barrel for the Supabase client and domain APIs. |
+| `src/lib/rpc.js` | Shared database-RPC call boundary with sanitized error telemetry. |
+| `src/lib/clientTelemetry.js`, `src/lib/telemetry.js` | Allowlisted event builders and delivery to the JWT-protected Supabase Edge log sink. |
+| `src/lib/authApi.js`, `src/lib/roomApi.js`, `src/lib/roundApi.js`, `src/lib/profileApi.js`, `src/lib/wordPackApi.js` | Auth, room, round, profile, and word-pack client boundaries. RPC calls share the `rpc.js` error path. |
+| `supabase/functions/report-client-event/` | Validates client telemetry and writes sanitized events to Supabase Function logs. |
 | `src/lib/roomInvites.js` | Shareable browser/native invite URLs and invite-code parsing. |
 | `src/lib/recentRooms.js` | Device-local recent room code storage. |
 | `src/theme/ExperienceContext.js` | Persisted sound, haptic, and reduced-motion preferences. |
@@ -73,17 +78,20 @@ The client-side reference implementation in `src/lib/gameRules.js` exists for te
 | `src/components/` | Shared buttons, text fields, avatar, and theme control. |
 | `src/theme/` | Color palettes and theme context. |
 | `supabase/migrations/` | PostgreSQL schema, RLS policies, RPCs, seeds, and Realtime setup. |
-| `tests/unit/gameRules.test.js` | Scoring rule tests using Node's built-in test runner. |
+| `tests/unit/gameRules.test.js` | Scoring rules and reference-contract parity tests using Node's built-in test runner. |
+| `tests/unit/clientTelemetry.test.js` | Client and server allowlist tests for sanitized errors and phase events. |
 | `tests/integration/gameplay_invariants.test.sql` | pgTAP checks for schema and word-pool invariants. |
 | `tests/integration/full_game.test.sql` | Transaction-rolled-back four-player match simulation through database RPCs. |
-| `tests/e2e/landing.spec.js` | Chromium smoke tests for the landing page and room-entry validation. |
+| `tests/integration/scoring_parity.test.sql` | SQL results for all scoring modes against the shared reference fixture. |
+| `tests/integration/recovery_invariants.test.sql` | Heartbeat, stale-host, departure, and missed-event snapshot recovery checks. |
+| `tests/e2e/` | Playwright single-browser landing and phase walkthroughs; no multi-browser game simulation. |
 | `notes/imposter-app-plan.md` | Original user-approved product plan and rules. |
 | `notes/changes-made.md` | Chronological change log and template for future entries. |
 | `notes/codebase-guide.md` | Complete tracked-file map, architecture, migration guide, and test commands. |
 
 ## 6. Database migration map
 
-The local Supabase stack has migrations through `0027`. Production migration history is not checked in this document; verify it against the linked project before release.
+The local Supabase stack has migrations through `0028`. Production migration history is not checked in this document; verify it against the linked project before release.
 
 | Migration | Main responsibility |
 |---|---|
@@ -115,7 +123,7 @@ The local Supabase stack has migrations through `0027`. Production migration his
 | `0026_validate_selected_packs.sql` | Revalidates selected pack status and pair count as a match starts, while active matches retain their private word snapshot. |
 | `0027_fix_round_word_categories.sql` | Fixes category-array matching in `start_round` so the word pool loads when a match starts. |
 
-Migration `0027` has been applied to the local Supabase database. Do not infer hosted migration status from local history.
+The local Supabase database has migrations through `0028`. Do not infer hosted migration status from local history.
 
 ## 7. Security and data boundaries
 
@@ -131,7 +139,7 @@ Migration `0027` has been applied to the local Supabase database. Do not infer h
 - Tapping **Leave room** removes the caller from the room or waitlist. If the host leaves, the server transfers host to a seated member or, if needed, a queued player.
 - If a player leaves during an unfinished round, that active round is aborted. Completed round results are retained when players leave.
 - When the final seated player explicitly leaves, the room status becomes `closed`; future joins reject the code. Room/match/result rows are not automatically purged by this path.
-- Closing the app is not equivalent to leaving. The client heartbeat stops; reconciliation can mark a member disconnected, transfer a stale host after 60 seconds, or abort an unfinished round after 120 seconds. There is no scheduled background cleanup that removes every disconnected member or closes every abandoned room.
+- Closing the app is not equivalent to leaving. The client heartbeat stops; reconciliation can mark a member disconnected, transfer a stale host after 60 seconds, or abort an unfinished round after 120 seconds. A scheduled cleanup job closes rooms after one hour with no active member heartbeat and aborts any unfinished round; completed match rows remain.
 - Do not describe account deletion as verified anonymization: the UI and RPC exist, but account-deletion effects on all historical foreign-key records need isolated database testing and review.
 
 ## 9. Commands and verification status
@@ -142,9 +150,9 @@ Migration `0027` has been applied to the local Supabase database. Do not infer h
 | `npm run build:web` | Passed with the custom word packs UI. |
 | `npm run lint` | Passes with ESLint 10 flat config. |
 | `npm run typecheck` | Exits successfully, but the project is JavaScript and `checkJs` is disabled; this is not strict JavaScript type checking. |
-| `npm run test:unit` | Eight tests pass for the reference scoring rules. |
-| `npm run test:integration` | Runs gameplay invariants, word-pack security invariants, and the full-game SQL simulation (40 pgTAP assertions). |
-| `npm run test:e2e` | Runs two Chromium landing-page smoke tests using the project-local Playwright Test runner. |
+| `npm run test:unit` | Game-rule/reference parity and telemetry tests. |
+| `npm run test:integration` | Runs gameplay, word-pack, full-game retry, cleanup, scoring parity, and recovery SQL checks against local Supabase. |
+| `npm run test:e2e` | Runs landing-page checks plus a single-browser mocked-backend walkthrough of all six game phases. |
 | `npm run test:all` | Runs lint, typecheck, unit tests, web export, local SQL integration, and browser smoke tests. |
 | Native iOS/Android run/build | Expo configuration exists; real-device and store-build verification remains. |
 
@@ -152,12 +160,10 @@ Database tests must target a local Supabase stack or a dedicated staging project
 
 ## 10. Remaining work
 
-- Verify production migration history and deployment state before the next release; local migration history is not proof of hosted state.
-- Add multi-client browser tests, including eight players, concurrent join/vote changes, reconnect, waitlist promotion, and all scoring modes.
-- Perform a real browser UI/runtime check and iOS/Android device checks.
+- Accessibility and device review remains: keyboard/screen-reader use, contrast, reduced motion and layout review, plus iOS/Android development builds and device checks.
+- Verify production migration history and deployment state before release; migrations `0027` and `0028` and the `report-client-event` function are local only and must be released separately.
 - Verify account deletion and anonymization behavior against actual foreign-key/cascade rules; add and verify native deep-link handling for password recovery before relying on the reset flow in iOS/Android builds.
 - Finish the release checklist: app icons/splash and permissions, EAS development/preview builds, privacy/terms/support, store metadata, and submission requirements.
-- Keep account deletion on the follow-up list until foreign-key effects and retention rules are tested against an isolated database.
 # Custom word packs
 
 The custom pack feature is implemented by migration 0024 and the small resubmission fix in 0025. Account holders can author up to 200 word/hint pairs, edit, delete, share by revocable link, or submit packs to a moderator. Pack names are limited to 1–40 characters, words to 1–80, and hints to 1–160. Packs need at least 10 valid pairs to play, share, or submit. Packs become publicly searchable only after approval; reports move an approved pack into review and hide it from the public library. Guests can browse approved packs, use those packs in a room, and preview shared links. Saving a shared copy and managing packs requires an account.

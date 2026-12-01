@@ -2,13 +2,46 @@
 
 Chronological record of shipped changes. Add a dated entry here after each meaningful implementation, migration, or deployment. For the current feature map and behavioral details, see [implementation-outline.md](implementation-outline.md).
 
-## Current working snapshot — 2026-11-30
+## Current working snapshot — 2026-12-01
 
 - Git branch: `main`
-- The last confirmed production migration/deployment state is not rechecked in this cleanup. The local Supabase database has migrations through `0027`.
-- `npm run check` covers lint, typecheck, eight unit tests, and web export. `npm run test:integration` runs the SQL suite locally; `npm run test:e2e` runs Chromium smoke tests.
+- The local Supabase database has migrations through `0028`; read-only linked status shows production through `0026`, with `0027` and `0028` pending there.
+- The Vercel site returned HTTP 200 during a read-only check; the live source revision is not confirmed, and the current local changes are not pushed.
+- Latest `npm run test:all` passed: lint, typecheck, 14 unit tests, web export, 69 local pgTAP checks, and 5 Playwright checks.
 - Use `npm run test:all` for all available local checks. It requires local Supabase and the Playwright Chromium browser.
-- No production database change or Git push was performed as part of this cleanup.
+- No production database change or Git push was performed.
+
+### 2026-12-01 — Architecture reliability improvements
+
+- Changed: Split Supabase transport functions into auth, room, round, and word-pack modules while preserving the existing import barrel. Added a scheduled cleanup that closes rooms after one hour without a live heartbeat, aborts unfinished rounds, and retains match records. Added an isolated cleanup integration test and narrow-screen/theme browser checks.
+- Why: Reduce client boundary coupling and make room lifecycle behavior deterministic and verified locally.
+- Files/migrations: `src/lib/*Api.js`, `src/lib/supabaseClient.js`, `src/lib/supabase.js`, `supabase/migrations/0028_expire_inactive_rooms.sql`, `tests/integration/room_cleanup.test.sql`, `tests/e2e/landing.spec.js`, and architecture notes.
+- Verification: `npm run test:all` passed (8 unit, 44 pgTAP, 4 browser checks, lint, typecheck, web export). Migration `0028` applied to local Supabase only.
+- Deployment or migration status: No production migration, deployment, or Git push performed.
+
+### 2026-12-01 - Room UI phase component refactor
+
+- Changed: Extracted lobby and active-round presentation from `RoomScreen.js` into `LobbyPanel` and `RoundPanel`. Split the active round UI into role, clue, voting, continuation, reveal, and results phase components, each gated by the authoritative phase in the room snapshot. Room state, realtime/polling reconciliation, and server commands remain in `RoomScreen.js`.
+- Why: Make the room UI easier to maintain without moving multiplayer rules or trusted state into client presentation code.
+- Files: `src/screens/RoomScreen.js`, `src/screens/room/RoomPanels.js`, `notes/codebase-guide.md`, and `notes/implementation-outline.md`.
+- Verification: `npm run test:all` passed (lint, typecheck, 8 unit tests, web export, 44 local pgTAP checks, and 4 Playwright browser checks). After formatting and documentation edits, lint and typecheck passed again.
+- Deployment status: No production database change, Git push, or deployment performed.
+
+### 2026-12-01 - Game parity, recovery coverage, and sanitized telemetry
+
+- Changed: Added one shared RPC boundary that logs only operation, safe error code, and HTTP status. Room phase transitions emit names only. Tightened the reference-only JavaScript game contract and tested it against the scorer; added SQL coverage for all three scoring modes, idempotent retries, stale-host handoff, heartbeat retries, departures during a round, and fresh snapshots after missed events. Added a single-browser walkthrough for all six phases.
+- Why: Verify that SQL remains the gameplay authority while the JavaScript reference stays aligned, and make common recovery failures diagnosable without logging request or player data.
+- Files/migrations: `src/lib/rpc.js`, `src/lib/clientTelemetry.js`, domain API modules, `server/contracts/game.js`, `tests/unit/`, `tests/integration/`, `tests/e2e/room-phases.spec.js`, and test documentation.
+- Verification: `npm run test:all` passed: lint, typecheck, 14 unit tests, web export, 69 local pgTAP checks, and 5 Playwright browser checks. The browser phase/resume walkthrough used a mocked single-player backend; SQL recovery simulations used rolled-back local fixtures.
+- Deployment status: No production migration, Git push, or deployment performed. Read-only checks found production at migration `0026`; local migrations `0027` and `0028` remain pending there. The Vercel page responded with HTTP 200, but its source revision was not verified.
+
+### 2026-12-01 - Profile API and centralized telemetry follow-up
+
+- Changed: Moved profile RPC, avatar storage, and account deletion calls behind the profile API; moved remaining account session/update/sign-out calls into the auth API. Added a JWT-verified `report-client-event` Supabase Edge Function that accepts only allowlisted telemetry and records sanitized events in Supabase Function logs. Added explicit host-leave and browser app-resume recovery checks.
+- Why: Complete domain boundaries and cover the remaining recovery scenarios while ensuring request data, player identifiers, backend messages, and storage paths never reach telemetry logs.
+- Files: `src/lib/authApi.js`, `src/lib/profileApi.js`, `src/lib/clientTelemetry.js`, `src/lib/telemetry.js`, `src/lib/rpc.js`, `src/screens/ProfileScreen.js`, `src/screens/RoomScreen.js`, `supabase/functions/report-client-event/`, `supabase/config.toml`, unit/integration/browser tests, and architecture notes.
+- Verification: `npm run test:all` passed (lint, typecheck, 14 unit tests, web export, 69 local pgTAP checks, and 5 Playwright checks). The Edge Function input validator is unit-tested; browser reporting was verified against a mocked endpoint. The function was not deployed to production.
+- Deployment status: Production services unchanged. Migrations `0027`/`0028` and the Edge Function need a separate release; exact Vercel source revision remains unverified.
 
 ## Change history
 

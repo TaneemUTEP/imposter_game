@@ -1,7 +1,7 @@
 -- Full multiplayer match simulation against disposable local Auth users.
 -- The outer transaction rolls back every fixture row when the test finishes.
 begin;
-select plan(18);
+select plan(22);
 
 insert into auth.users (id, aud, role, email, raw_app_meta_data, raw_user_meta_data, is_anonymous, created_at, updated_at)
 values
@@ -19,6 +19,8 @@ end $$;
 
 select pg_temp.as_game_user('00000000-0000-4000-8000-000000000101');
 insert into game_sim values ('room_id',(public.create_room('Sim One','00000000-0000-4000-8000-000000000201')->>'room_id'));
+select is((public.create_room('Sim One retry','00000000-0000-4000-8000-000000000201')->>'room_id'),
+  (select value from game_sim where key='room_id'),'retrying room creation with the same command ID returns the original room');
 select pg_temp.as_game_user('00000000-0000-4000-8000-000000000102');
 select public.join_room((select code from public.rooms where id=(select value::uuid from game_sim where key='room_id')),'Sim Two');
 select pg_temp.as_game_user('00000000-0000-4000-8000-000000000103');
@@ -100,6 +102,8 @@ begin
     select version into version_no from public.rounds where id=v_round;
     if player.user_id=civilian_id then
       perform public.submit_ballot(v_round,array[decoy_id],version_no);
+      -- Simulate a retried request after a lost response using the old version.
+      perform public.submit_ballot(v_round,array[decoy_id],version_no);
       perform public.submit_ballot(v_round,array[imposter_id],version_no);
     elsif player.is_imposter then
       perform public.submit_ballot(v_round,array[civilian_id],version_no);
@@ -110,6 +114,7 @@ begin
 end $$;
 select is((select phase::text from public.rounds where id=(select value::uuid from game_sim where key='round_id')),'continue_vote','all ballots enter the continuation vote');
 select is((select count(distinct voter_id)::integer from public.ballots where round_id=(select value::uuid from game_sim where key='round_id')),4,'all four players cast a ballot');
+select is((select count(*)::integer from public.ballots where round_id=(select value::uuid from game_sim where key='round_id')),4,'retries replace a ballot instead of duplicating its rows');
 
 -- Choices can be changed until the shared deadline. The fixture expires it instead of sleeping 15 seconds.
 do $$
@@ -134,11 +139,13 @@ select is(public.advance_continuation((select value::uuid from game_sim where ke
 -- Skip only the visual roulette delay; use the real reveal RPC and scoring finalizer.
 update public.rounds set reveal_at=now()-interval '5 seconds' where id=(select value::uuid from game_sim where key='round_id');
 select public.advance_reveal((select value::uuid from game_sim where key='round_id'));
+select is((select phase::text from public.rounds where id=(select value::uuid from game_sim where key='round_id')),'results','repeating reveal advancement is safe after a lost response');
 select is((select phase::text from public.rounds where id=(select value::uuid from game_sim where key='round_id')),'results','reveal finalizes the round');
 select is((select count(*)::integer from public.round_results where round_id=(select value::uuid from game_sim where key='round_id')),4,'results are saved for every player');
 select is((select count(*)::integer from public.round_results where round_id=(select value::uuid from game_sim where key='round_id') and caught is true),1,'civilian majority catches the imposter');
 select is((select count(*)::integer from public.round_results rr join public.round_roles role using(round_id,user_id) where rr.round_id=(select value::uuid from game_sim where key='round_id') and not role.is_imposter and rr.points_half_units=2),3,'team scoring awards one point to each civilian when all imposters are caught');
 select is((select points_half_units from public.round_results where round_id=(select value::uuid from game_sim where key='round_id') and user_id=(select value::uuid from game_sim where key='imposter_id')),0,'caught imposter receives no team point');
+select is(public.get_room_snapshot((select value::uuid from game_sim where key='room_id'))->'round'->>'phase','results','a fresh snapshot restores the latest phase after a missed realtime event');
 
 select pg_temp.as_game_user('00000000-0000-4000-8000-000000000101');
 select is(jsonb_array_length(public.finish_match((select value::uuid from game_sim where key='match_id'))),3,'match finish awards Perfect Read to each civilian');
