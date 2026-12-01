@@ -194,6 +194,7 @@ export function ProfileScreen({ initialName = '', recoveryMode = false, onRecove
     }
   }
 
+  /** Clear the current auth session and return to the landing page. */
   async function signOut() {
     await supabase.auth.signOut();
     onClose();

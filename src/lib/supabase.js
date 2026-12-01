@@ -14,6 +14,7 @@ export const supabase = url && anonKey ? createClient(url, anonKey, {
 }) : null;
 
 /** Create an email identity; Supabase may return without a session until email confirmation. */
+/** Register an email identity and attach its display name to Auth metadata. */
 export async function createEmailAccount(email, password, displayName) {
   if (!supabase) throw new Error('BACKEND_NOT_CONFIGURED');
   const emailRedirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
@@ -26,6 +27,7 @@ export async function createEmailAccount(email, password, displayName) {
 }
 
 /** Sign into an existing email account. */
+/** Authenticate an existing account with email and password. */
 export async function signInWithEmail(email, password) {
   if (!supabase) throw new Error('BACKEND_NOT_CONFIGURED');
   const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
@@ -34,6 +36,7 @@ export async function signInWithEmail(email, password) {
 }
 
 /** Send a Supabase password recovery email back to this web app. */
+/** Send a password-reset link back to the current web origin. */
 export async function requestPasswordReset(email) {
   if (!supabase) throw new Error('BACKEND_NOT_CONFIGURED');
   const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
@@ -115,52 +118,61 @@ export async function getWordPack(packId) {
   return data;
 }
 
+/** Create or replace an owner-controlled word pack and its word/hint pairs. */
 export async function saveWordPack(packId, name, entries) {
   const { data, error } = await supabase.rpc('save_word_pack', { p_pack: packId || null, p_name: name, p_entries: entries });
   if (error) throw error;
   return data;
 }
 
+/** Delete an owner-controlled draft or private pack. */
 export async function deleteWordPack(packId) {
   const { error } = await supabase.rpc('delete_word_pack', { p_pack: packId });
   if (error) throw error;
 }
 
+/** Submit an eligible owner pack for moderation. */
 export async function submitWordPack(packId) {
   const { data, error } = await supabase.rpc('submit_word_pack', { p_pack: packId });
   if (error) throw error;
   return data;
 }
 
+/** Create or revoke the token used by a shared-pack link. */
 export async function setWordPackShare(packId, enabled) {
   const { data, error } = await supabase.rpc('set_word_pack_share', { p_pack: packId, p_enabled: enabled });
   if (error) throw error;
   return data;
 }
 
+/** Read public/private shared-pack metadata without returning secret pairs. */
 export async function getSharedWordPack(token) {
   const { data, error } = await supabase.rpc('get_shared_word_pack', { p_token: token });
   if (error) throw error;
   return data;
 }
 
+/** Copy a shared pack into the current account's private library. */
 export async function copySharedWordPack(token) {
   const { data, error } = await supabase.rpc('copy_shared_word_pack', { p_token: token });
   if (error) throw error;
   return data;
 }
 
+/** Report another owner's public pack for moderation review. */
 export async function reportWordPack(packId, reason) {
   const { error } = await supabase.rpc('report_word_pack', { p_pack: packId, p_reason: reason });
   if (error) throw error;
 }
 
+/** Read moderation items when the current account has the trusted moderator claim. */
 export async function listWordPackModeration() {
   const { data, error } = await supabase.rpc('list_word_pack_moderation');
   if (error) throw error;
   return data || [];
 }
 
+/** Apply an approve, reject, or unpublish moderation decision. */
 export async function moderateWordPack(packId, action, note = '') {
   const { data, error } = await supabase.rpc('moderate_word_pack', { p_pack: packId, p_action: action, p_note: note });
   if (error) throw error;

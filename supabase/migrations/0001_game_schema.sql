@@ -1,3 +1,4 @@
+-- Create the initial game schema, private role/secret tables, and baseline RLS.
 create extension if not exists pgcrypto;
 
 create type public.scoring_mode as enum ('team', 'partial', 'deception');

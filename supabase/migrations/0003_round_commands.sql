@@ -1,3 +1,4 @@
+-- Add round creation, caller-private role delivery, and sequential clue commands.
 create or replace function public.start_round(p_room uuid)
 returns uuid
 language plpgsql

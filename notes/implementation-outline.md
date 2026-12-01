@@ -1,6 +1,6 @@
 # Imposter App — Implementation Outline
 
-Current map of the implemented product, code, database, and remaining work. This describes the repository and implementation state as of **2026-11-18**. The original product specification remains in [imposter-app-plan.md](imposter-app-plan.md); this file records implementation details and known gaps.
+Current map of the implemented product, code, database, and remaining work. This describes the repository as of **2026-11-30**. The original product specification remains in [imposter-app-plan.md](imposter-app-plan.md); the [codebase guide](codebase-guide.md) is the exhaustive folder and file inventory.
 
 ## 1. Product at a glance
 
@@ -75,12 +75,15 @@ The client-side reference implementation in `src/lib/gameRules.js` exists for te
 | `supabase/migrations/` | PostgreSQL schema, RLS policies, RPCs, seeds, and Realtime setup. |
 | `tests/unit/gameRules.test.js` | Scoring rule tests using Node's built-in test runner. |
 | `tests/integration/gameplay_invariants.test.sql` | pgTAP checks for schema and word-pool invariants. |
+| `tests/integration/full_game.test.sql` | Transaction-rolled-back four-player match simulation through database RPCs. |
+| `tests/e2e/landing.spec.js` | Chromium smoke tests for the landing page and room-entry validation. |
 | `notes/imposter-app-plan.md` | Original user-approved product plan and rules. |
 | `notes/changes-made.md` | Chronological change log and template for future entries. |
+| `notes/codebase-guide.md` | Complete tracked-file map, architecture, migration guide, and test commands. |
 
 ## 6. Database migration map
 
-All migrations through `0022` are recorded as applied to the linked production Supabase project.
+The local Supabase stack has migrations through `0027`. Production migration history is not checked in this document; verify it against the linked project before release.
 
 | Migration | Main responsibility |
 |---|---|
@@ -110,8 +113,9 @@ All migrations through `0022` are recorded as applied to the linked production S
 | `0024_custom_word_packs.sql` | Added private pack metadata/entries, sharing, reporting/moderation, lobby selection, private frozen match pools, and RPC-only pack access. |
 | `0025_word_pack_resubmission.sql` | Made submission idempotent when an edited or rejected pack is already pending. |
 | `0026_validate_selected_packs.sql` | Revalidates selected pack status and pair count as a match starts, while active matches retain their private word snapshot. |
+| `0027_fix_round_word_categories.sql` | Fixes category-array matching in `start_round` so the word pool loads when a match starts. |
 
-Migrations 0024–0026 are applied to the local Supabase database only. They have not been pushed to production.
+Migration `0027` has been applied to the local Supabase database. Do not infer hosted migration status from local history.
 
 ## 7. Security and data boundaries
 
@@ -139,20 +143,21 @@ Migrations 0024–0026 are applied to the local Supabase database only. They hav
 | `npm run lint` | Passes with ESLint 10 flat config. |
 | `npm run typecheck` | Exits successfully, but the project is JavaScript and `checkJs` is disabled; this is not strict JavaScript type checking. |
 | `npm run test:unit` | Eight tests pass for the reference scoring rules. |
-| `npm run test:integration` | Passed locally: 21 pgTAP checks across gameplay and word-pack invariants. |
-| `npm run test:e2e` | Script is present, but Playwright/eight-session test coverage is not installed or verified. |
+| `npm run test:integration` | Runs gameplay invariants, word-pack security invariants, and the full-game SQL simulation (40 pgTAP assertions). |
+| `npm run test:e2e` | Runs two Chromium landing-page smoke tests using the project-local Playwright Test runner. |
+| `npm run test:all` | Runs lint, typecheck, unit tests, web export, local SQL integration, and browser smoke tests. |
 | Native iOS/Android run/build | Expo configuration exists; real-device and store-build verification remains. |
 
 Database tests must target a local Supabase stack or a dedicated staging project with disposable test data. Do not run database reset or destructive integration tests against the production project.
 
 ## 10. Remaining work
 
-- Keep migrations 0024–0025 local until production migration approval and client deployment are coordinated.
-- Add and run multi-client browser tests, including eight players, concurrent join/vote changes, reconnect, waitlist promotion, and all scoring modes.
+- Verify production migration history and deployment state before the next release; local migration history is not proof of hosted state.
+- Add multi-client browser tests, including eight players, concurrent join/vote changes, reconnect, waitlist promotion, and all scoring modes.
 - Perform a real browser UI/runtime check and iOS/Android device checks.
 - Verify account deletion and anonymization behavior against actual foreign-key/cascade rules; add and verify native deep-link handling for password recovery before relying on the reset flow in iOS/Android builds.
 - Finish the release checklist: app icons/splash and permissions, EAS development/preview builds, privacy/terms/support, store metadata, and submission requirements.
-- Reconcile older documentation/checklists that still say migrations are pending, the word pool is only a starter set, or ESLint is unavailable.
+- Keep account deletion on the follow-up list until foreign-key effects and retention rules are tested against an isolated database.
 # Custom word packs
 
 The custom pack feature is implemented by migration 0024 and the small resubmission fix in 0025. Account holders can author up to 200 word/hint pairs, edit, delete, share by revocable link, or submit packs to a moderator. Pack names are limited to 1–40 characters, words to 1–80, and hints to 1–160. Packs need at least 10 valid pairs to play, share, or submit. Packs become publicly searchable only after approval; reports move an approved pack into review and hide it from the public library. Guests can browse approved packs, use those packs in a room, and preview shared links. Saving a shared copy and managing packs requires an account.

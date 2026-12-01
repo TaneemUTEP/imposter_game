@@ -1,3 +1,4 @@
+-- Centralize membership checks and use them in room, roster, and result policies.
 create or replace function public.is_room_member(p_room uuid,p_user uuid default auth.uid())
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists(select 1 from public.room_members m where m.room_id=p_room and m.user_id=p_user)

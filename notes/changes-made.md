@@ -2,16 +2,13 @@
 
 Chronological record of shipped changes. Add a dated entry here after each meaningful implementation, migration, or deployment. For the current feature map and behavioral details, see [implementation-outline.md](implementation-outline.md).
 
-## Current release snapshot — 2026-11-19
+## Current working snapshot — 2026-11-30
 
 - Git branch: `main`
-- Latest local commit: `4f042f4 fix: restrict profile visibility and clear deleted names` (not pushed; local branch is ahead of `origin/main`).
-- Production Supabase migrations: `0001` through `0022` are applied.
-- Migrations `0023` through `0026`, including custom packs, remain local and have not been applied to production.
-- Gameplay implementation commit: `988ee9c feat: complete authoritative imposter gameplay flow`
-- ESLint is installed and `npm run lint` passes.
-- `npm run check` passes, including lint, typecheck, eight unit tests, and web export. Local SQL integration tests pass (21 pgTAP checks).
-- A Vercel check reported success for the gameplay implementation commit; the deployment status for the later ESLint-only commit was not rechecked.
+- The last confirmed production migration/deployment state is not rechecked in this cleanup. The local Supabase database has migrations through `0027`.
+- `npm run check` covers lint, typecheck, eight unit tests, and web export. `npm run test:integration` runs the SQL suite locally; `npm run test:e2e` runs Chromium smoke tests.
+- Use `npm run test:all` for all available local checks. It requires local Supabase and the Playwright Chromium browser.
+- No production database change or Git push was performed as part of this cleanup.
 
 ## Change history
 
@@ -88,6 +85,14 @@ Chronological record of shipped changes. Add a dated entry here after each meani
 - Files/migrations: `src/screens/WordPacksScreen.js`, `src/lib/supabase.js`, `src/lib/roomInvites.js`, `App.js`, `src/screens/RoomScreen.js`, `supabase/migrations/0024_custom_word_packs.sql`–`0026_validate_selected_packs.sql`, `tests/integration/word_packs.test.sql`, `README.md`, and the notes in this folder.
 - Verification: Local migrations 0024–0026 applied; `npm run test:integration` passed 22 pgTAP checks. `npm run check` passed lint, typecheck, eight unit tests, and web export.
 - Deployment or migration status: Local Supabase only; no production migration, Git push, or deployment performed.
+
+### 2026-11-30 — Repository cleanup, documentation, and full test command
+
+- Changed: Added an inventory and architecture guide for every tracked folder/file, refreshed stale setup/testing follow-ups, documented source/SQL responsibilities, and added a `test:all` command.
+- Why: Give contributors a current map of the repository and one command for the complete local verification suite.
+- Files/migrations: `README.md`, `notes/codebase-guide.md`, `notes/implementation-outline.md`, `notes/changes-made.md`, `tasks/todo.md`, source comments, migration headers, `package.json`.
+- Verification: `npm run test:all` passed: ESLint, TypeScript, 8 unit tests, web export, 40 local pgTAP integration checks, and 2 Playwright browser smoke tests. `git diff --check` passed.
+- Deployment or migration status: Documentation/code-comment changes only; no remote database or deployment changes.
 
 Copy this section when recording the next change:
 

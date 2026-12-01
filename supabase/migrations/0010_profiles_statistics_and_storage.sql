@@ -1,3 +1,4 @@
+-- Add avatar storage, authenticated profile statistics, and owner-only name edits.
 alter table public.profiles add column if not exists avatar_path text;
 alter table public.profiles add column if not exists updated_at timestamptz not null default now();
 create table public.achievements (

@@ -1,3 +1,4 @@
+-- Return waitlist-aware private snapshots and make host match completion retry-safe.
 create or replace function public.get_room_snapshot(p_room uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare room_row public.rooms; round_row public.rounds; waiting boolean;

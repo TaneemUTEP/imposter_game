@@ -1,3 +1,4 @@
+-- Add the original authenticated room creation and room-code join RPCs.
 create or replace function public.create_room(p_display_name text)
 returns jsonb
 language plpgsql

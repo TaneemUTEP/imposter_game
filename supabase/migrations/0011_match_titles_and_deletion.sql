@@ -1,3 +1,4 @@
+-- Add match-finish titles and the account-deletion RPC.
 create or replace function public.finish_match(p_match uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_room uuid; v_titles jsonb;

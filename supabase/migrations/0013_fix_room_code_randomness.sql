@@ -1,3 +1,4 @@
+-- Qualify secure random-byte generation for room-code creation.
 create or replace function public.create_room(p_display_name text)
 returns jsonb
 language plpgsql

@@ -12,6 +12,7 @@ export function ExperienceProvider({ children }) {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const player = useAudioPlayer(require('../../assets/sounds/confirm.wav'));
 
+  // Merge stored values over defaults so newly added preferences remain safe.
   useEffect(() => {
     AsyncStorage.getItem(SETTINGS_KEY).then(value => {
       if (!value) return;
@@ -20,6 +21,7 @@ export function ExperienceProvider({ children }) {
     }).catch(() => {});
   }, []);
 
+  // Persist the whole preference object so toggles update atomically per device.
   const setPreference = useCallback((key, value) => {
     setSettings(current => {
       const next = { ...current, [key]: Boolean(value) };
@@ -28,6 +30,7 @@ export function ExperienceProvider({ children }) {
     });
   }, []);
 
+  /** Play a light selection haptic when the player has enabled haptics. */
   const tap = useCallback(() => {
     if (settings.hapticsEnabled) Haptics.selectionAsync().catch(() => {});
   }, [settings.hapticsEnabled]);
@@ -42,6 +45,7 @@ export function ExperienceProvider({ children }) {
     }
   }, [player, settings.soundEnabled]);
 
+  /** Pair result feedback with an optional sound without blocking game state. */
   const success = useCallback(() => {
     if (settings.hapticsEnabled) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     playConfirmSound();

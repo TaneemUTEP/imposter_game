@@ -1,3 +1,4 @@
+-- Add readiness, lobby settings, private-role acknowledgements, and snapshots.
 create table public.role_acknowledgements (
   round_id uuid not null references public.rounds(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,

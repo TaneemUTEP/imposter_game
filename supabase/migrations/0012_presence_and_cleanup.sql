@@ -1,3 +1,4 @@
+-- Track room heartbeats, reconcile stale hosts, abort abandoned rounds, and leave.
 alter table public.room_members add column if not exists last_seen_at timestamptz not null default now();
 alter table public.room_members add column if not exists disconnected_at timestamptz;
 

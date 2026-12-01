@@ -1,3 +1,4 @@
+-- Keep room ownership valid during host transfer and close an emptied room.
 create or replace function public.reconcile_room(p_room uuid)
 returns void language plpgsql security definer set search_path = '' as $$
 declare

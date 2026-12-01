@@ -21,12 +21,14 @@ const palettes = {
 export function ThemeProvider({ children }) {
   const [mode, setMode] = useState('light');
 
+  // Accept only known palette names from storage; otherwise keep the light default.
   useEffect(() => {
     AsyncStorage.getItem(THEME_KEY).then(saved => {
       if (saved === 'light' || saved === 'dark') setMode(saved);
     }).catch(() => {});
   }, []);
 
+  /** Switch palettes and persist the choice for the next app launch. */
   const toggleTheme = useCallback(() => {
     setMode(current => {
       const next = current === 'light' ? 'dark' : 'light';

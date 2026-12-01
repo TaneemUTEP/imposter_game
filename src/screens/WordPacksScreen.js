@@ -25,6 +25,7 @@ export function WordPacksScreen({ onClose, initialShareToken = null, onAccount }
   const [busy, setBusy] = useState(false);
   const [account, setAccount] = useState(false);
 
+  /** Load the current account's packs and moderation queue when authorized. */
   const refresh = useCallback(async () => {
     try {
       await ensureGuestSession();
@@ -41,6 +42,7 @@ export function WordPacksScreen({ onClose, initialShareToken = null, onAccount }
     ensureGuestSession().then(() => getSharedWordPack(initialShareToken)).then(setShared).catch(error => setMessage(error.message || 'This share link is no longer available.'));
   }, [initialShareToken]);
 
+  /** Share busy/error handling across pack mutations, then refresh server state. */
   async function run(operation, successMessage) {
     tap(); setBusy(true); setMessage('');
     try { await operation(); if (successMessage) setMessage(successMessage); await refresh(); }
@@ -48,11 +50,13 @@ export function WordPacksScreen({ onClose, initialShareToken = null, onAccount }
     finally { setBusy(false); }
   }
 
+  /** Open a blank editor only for a permanent email account. */
   function newPack() {
     if (!account) { setMessage('Create an account to make and manage word packs.'); onAccount?.(); return; }
     setEditing(null); setIsCreating(true); setName(''); setEntries([blankEntry()]);
   }
 
+  /** Fetch private pair content through its owner-checked RPC before editing. */
   async function editPack(pack) {
     if (!account) { setMessage('Sign in to edit your word packs.'); onAccount?.(); return; }
     try {
@@ -61,11 +65,13 @@ export function WordPacksScreen({ onClose, initialShareToken = null, onAccount }
     } catch (error) { setMessage(error.message || 'Could not open this pack.'); }
   }
 
+  /** Remove fully blank rows before sending the pack to backend validation. */
   async function save() {
     const clean = entries.map(({ word, hint }) => ({ word: word.trim(), hint: hint.trim() })).filter(entry => entry.word || entry.hint);
     await run(async () => { const result = await saveWordPack(editing, name, clean); setEditing(result.id); setIsCreating(true); setName(result.name); setEntries(clean.length ? clean : [blankEntry()]); }, 'Draft saved. Add at least 10 valid pairs to share or submit for review.');
   }
 
+  /** Toggle the pack's revocable token and offer the resulting link to share. */
   async function share(pack) {
     await run(async () => {
       const token = await setWordPackShare(pack.id, !pack.share_enabled);
@@ -79,6 +85,7 @@ export function WordPacksScreen({ onClose, initialShareToken = null, onAccount }
     }, pack.share_enabled ? 'Share link revoked.' : 'Share link enabled.');
   }
 
+  /** Copy a shared pack into this account; guests can preview but not save. */
   async function openSharedCopy() {
     if (!account) { setMessage('Create an account to save a copy of a shared pack.'); onAccount?.(); return; }
     await run(async () => { const result = await copySharedWordPack(initialShareToken); setShared(null); await editPack({ id: result.id }); }, 'A private copy was added to your library.');

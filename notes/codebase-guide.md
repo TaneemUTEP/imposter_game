@@ -1,213 +1,175 @@
 # Codebase Guide
 
-This guide explains how to read and change the source code. It focuses on implementation responsibilities and data flow; for the product rules and change history, see [imposter-app-plan.md](imposter-app-plan.md), [implementation-outline.md](implementation-outline.md), and [changes-made.md](changes-made.md).
+This guide maps the tracked repository, explains what each code area owns, and describes how to run the complete test suite. Start with the product rules in [imposter-app-plan.md](imposter-app-plan.md), then use this guide to find the implementation. PostgreSQL is authoritative for multiplayer state, private roles, scoring, and round transitions; the app renders snapshots and calls validated Supabase RPCs.
 
-## 1. Project layers
-
-```text
-App.js / src/screens
-    UI state, user input, and phase-specific rendering
-             |
-src/lib/supabase.js
-    Auth, persistence, and RPC wrappers
-             |
-supabase/migrations
-    PostgreSQL schema, RLS, transactions, game rules, and stored results
-```
-
-The client is not the source of truth for game state. A screen reads a server snapshot, renders it, and requests an action through a Supabase RPC. The database validates whether that action is permitted and performs all authoritative transitions. Realtime and polling refresh the UI from the database.
-
-The app uses conditional rendering in `App.js` rather than a navigation library: it shows the landing/account view, the profile/account view, or one active `RoomScreen`.
-
-## 2. Entry and screen ownership
-
-### `App.js`
-
-- `App` installs `ThemeProvider` around the app tree.
-- `AppContent` owns only app-level routing and the locally remembered player name.
-- `createRoom` and `joinRoom` validate simple form requirements, call `src/lib/supabase.js`, and put the returned room identity into state.
-- `useAccountName` receives the profile screen's callback and updates the local display name.
-- Do not move round state or score calculation here. Those belong in the room screen and database.
-
-### `src/screens/RoomScreen.js`
-
-This is the main multiplayer UI. Its server phase determines which interaction is enabled:
-
-| Database phase | UI responsibility |
-|---|---|
-| No round / `aborted` | Lobby, room settings, seated roster, waitlist, readiness, host start action. |
-| `roles` | Show only the caller's private role card and acknowledge button. |
-| `clues` | Show the shared clue list, calculate the next visible seat from the random starter and submitted clue count, and allow that player's clue submission. |
-| `voting` | Restore the caller's ballot once per new round, let them edit suspect selections, and display vote participation without targets. |
-| `continue_vote` | Show/edit the caller's More clues/Reveal choice and display participation count. |
-| `reveal` | Animate the presentation carousel and list imposters as server reveal timestamps make them public. |
-| `results` | Show word/hint, roles, ballots, correct picks, caught/escaped details, round points, match totals, and host controls. |
-
-#### RoomScreen state
-
-- `snapshot`: authorized `get_room_snapshot` response. It contains the room roster and public round information, not secret role assignments.
-- `me`: current Supabase user ID used to identify host/member UI state.
-- `secret`: caller-only response from `get_private_round`; never copy this into shared client state or a broadcast.
-- `clue`: temporary clue input. It is cleared after successful submission.
-- `selected`: the current caller's local suspect selection. On the first refresh for a new round it initializes from `round.my_vote`.
-- `matchTitles`: display cache populated by the finish-match response or snapshot.
-- `rouletteIndex`: presentation-only carousel index. It does not determine roles or scoring.
-- `loadedVoteRound`: prevents polling from overwriting an in-progress local ballot edit with the last saved ballot.
-- `busy` / `error`: shared action feedback state, handled by `act`.
-
-#### RoomScreen synchronization
-
-- `refresh` fetches the public snapshot, asks the server to advance an expired continuation/reveal when needed, fetches the caller's private role, and records the current user ID.
-- The private `room:<uuid>` channel listens for changes to room, roster, round, and waitlist rows. The database authorizes a room member or waitlisted user for that topic.
-- Polling runs every five seconds normally and every second during a continuation deadline or reveal. Foregrounding the app forces a refresh.
-- `maintainRoom` runs on a heartbeat to update presence and reconcile a stale host or abandoned in-progress round.
-- `act(operation)` wraps button mutations: it clears prior errors, sets busy state, calls the RPC, refreshes after success, displays a useful error on failure, and always clears busy state.
-
-When changing this component, preserve the separation between **snapshot data** (safe for the whole room), **private role data** (one player only), and **local drafts** (unsaved input). The render uses one large phase switch expressed as JSX conditionals; add phase-specific behavior in the matching condition and verify it cannot appear during another phase.
-
-### `src/screens/ProfileScreen.js`
-
-- `loadProfile` reads the current auth session, the caller's profile/stat RPC, and a signed URL for a private avatar.
-- `submitAccount` creates an email account or signs in, then returns the chosen display name to `AppContent`.
-- `saveGuestAccount` calls Supabase Auth `updateUser` so the guest identity can be secured without switching identities.
-- `saveName` calls the profile-owner RPC.
-- `choosePhoto` requests device permission, crops/resizes/compresses an image, enforces the upload size limit, uploads it under the current user's storage path, and saves that path.
-- `deleteAccount` confirms before calling the deletion RPC. Its database cascades and historical-data retention still need isolated verification; do not assume the UI's anonymization wording proves that behavior.
-- `Metric` and `createStyles` are presentation helpers.
-
-## 3. Reusable UI and theme
-
-| File | Contract |
-|---|---|
-| `src/components/ActionButton.js` | Accessible themed action button; accepts `label`, optional `color`, `onPress`, `secondary`, and `disabled`. |
-| `src/components/TextField.js` | Theme-aware wrapper around React Native `TextInput`; accepts a required accessibility label and forwards other native props. |
-| `src/components/Avatar.js` | Emoji/color fallback avatar. It does not itself fetch profile photos. |
-| `src/components/ThemeToggle.js` | Accessible light/dark toggle backed by theme context. |
-| `src/theme/ThemeContext.js` | Owns theme state, restores it from AsyncStorage, and exposes `mode`, `palette`, and `toggleTheme`. |
-| `src/theme/palette.js` | Base color palette plus shared spacing and radius tokens. Dark-mode colors are defined in `ThemeContext.js`. |
-
-Add new visual tokens to the theme rather than embedding repeated colors in screens. Keep accessibility roles/labels on custom controls.
-
-## 4. Client libraries and contracts
-
-### `src/lib/supabase.js`
-
-This module creates one client using `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`; it exports `null` if either value is missing. It stores the auth session in AsyncStorage. It should only use the public anon key.
-
-Exported functions are thin, named wrappers around backend operations:
-
-- Auth: `createEmailAccount`, `signInWithEmail`, `ensureGuestSession`.
-- Rooms: `createRoom`, `joinRoom`, `roomSnapshot`, `setReady`, `updateRoomSettings`, `leaveRoom`.
-- Rounds: `startRound`, `privateRound`, `acknowledgeRole`, `submitClue`, `submitBallot`, `chooseContinuation`, `advanceContinuation`, `advanceReveal`.
-- Match/presence: `finishMatch`, `maintainRoom`.
-
-Wrappers throw Supabase errors so screens can display them. Keep business validation in PostgreSQL too; client checks are for quick feedback, not security.
-
-`createRoom` persists a command UUID until success. If a request commits remotely but its response is lost, another tap reuses the UUID so the database can return the already-created room.
-
-The RPCs `submitClue`, `submitBallot`, and `chooseContinuation` still pass a `version` argument for the established function contract. The latest ballot/continuation database implementation serializes by locking the round row and validates the current phase/deadline; it does not use the client version as its final lock condition.
-
-### `src/lib/gameRules.js`
-
-Pure CommonJS reference scorer used by `tests/unit/gameRules.test.js`. It validates fixture rosters and ballots, counts only civilian hits against imposters, and returns half-point units. It is not called by the live room screen and must not replace database finalization.
-
-### `server/contracts/game.js`
-
-Reference game-contract helpers (room size, clue validation, point reference, continuation majority). The current app does not import this module. Its clue normalization is simpler than the SQL validator, so database validation remains authoritative. If this file is wired into a runtime later, reconcile the differences and add tests first.
-
-### `src/lib/authErrors.js`
-
-Maps known Supabase error codes/messages into user-facing setup and sign-in guidance. Add mappings here rather than duplicating auth-specific error text in screens.
-
-## 5. Server data model and RPC responsibilities
-
-Core tables (created/extended by migrations):
-
-| Table | Purpose |
-|---|---|
-| `profiles` | Display name, optional avatar object path, and profile identity. |
-| `rooms`, `room_members`, `room_waitlist` | Room code, host/settings/status, seated players, queued players, and readiness. |
-| `matches`, `rounds` | Match-level frozen configuration and per-round phase/version/deadlines. |
-| `round_roles`, `round_secrets` | Role/name/seat snapshots and private word/hint. Client table reads are intentionally restricted. |
-| `clues`, `ballots`, `continuation_votes`, `role_acknowledgements` | Round actions and votes. Ballot targets are private until results. |
-| `round_results`, `achievements` | Persisted points and match titles. |
-| `word_pairs` | Backend-selected word/hint pool. |
-| `game_rate_limits` | Per-user create/join request buckets. |
-
-Public client actions call security-definer RPCs with a blank `search_path`, explicit grants, and server-side checks. The main flow is:
+## Repository map
 
 ```text
-create_room / join_room
-  -> get_room_snapshot
-  -> set_ready / update_room_settings
-  -> start_round
-  -> get_private_round / acknowledge_role
-  -> submit_clue (sequential, per pass)
-  -> submit_ballot (editable until all ballots lock)
-  -> choose_more_clues / advance_continuation
-  -> advance_reveal / finalize_round
-  -> get_room_snapshot(results)
-  -> start_round again or finish_match
+.
+├── assets/                 App media
+├── notes/                  Product plan, implementation history, and codebase docs
+├── server/contracts/       Reference game contracts
+├── src/                    Expo client source
+│   ├── components/         Reusable controls
+│   ├── lib/                Supabase, local storage, invites, and pure rules
+│   ├── screens/            Landing-room, profile, and word-pack UI
+│   └── theme/              Colors, theme, and accessibility preferences
+├── supabase/               Local config and ordered SQL migrations
+├── tasks/                  Active engineering follow-ups
+└── tests/                  Unit, database integration, and browser tests
 ```
 
-Key server-side guarantees:
+The file list below covers all files tracked by Git. `node_modules/`, `.expo/`, `dist/`, `test-results/`, `.playwright-cli/`, and `supabase/.branches/` are generated or local working directories and are not source files.
 
-- `start_round` locks the room, seats ready waitlisted users between rounds, snapshots the match configuration and roster, assigns roles, and chooses a word not yet used in that match when the selected pool still has unused words.
-- `submit_clue` checks participant, phase, turn order, one-word length/link/secret constraints, and advances the phase only after every role has submitted.
-- `submit_ballot` locks the round row. The phase changes to `continue_vote` only after every participant has a valid ballot; no later ballot edit can cross that phase boundary.
-- `choose_more_clues` allows each participant to revise their choice until the deadline. `advance_continuation` decides by strict majority and is retry-safe.
-- `advance_reveal`/`finalize_round` enforce the shared reveal duration and write results once.
-- `finish_match` checks host and phase, computes titles, marks the match finished, and returns the room to a lobby for a new match.
-- `get_room_snapshot` includes public roster/clue/voter-progress data. Before results it excludes other players' ballots, roles, and the secret word.
+## Root files
 
-## 6. Migrations and SQL reading order
+| File | Purpose |
+|---|---|
+| `.env.example` | Names the public Supabase URL and anon-key variables used by Expo. Copy it to ignored `.env`; never put a service-role key in the client. |
+| `.gitignore` | Excludes environment secrets, generated build output, dependency folders, and test artifacts. |
+| `App.js` | App composition and landing-page flow: load the player's local name, parse invite links, create/join rooms, and switch to room, profile, or pack screens. |
+| `README.md` | Quick start, Supabase setup, Vercel build, and links to the project notes. |
+| `app.json` | Expo app identity, deep-link scheme, platform IDs, orientation, and native plugin settings. |
+| `babel.config.js` | Loads the Expo Babel preset. |
+| `eas.json` | EAS development, preview, and production build profiles. |
+| `eslint.config.mjs` | ESLint flat configuration and ignored generated folders. |
+| `package.json` | Runtime/dev dependencies and scripts for lint, typecheck, unit, integration, browser, aggregate checks, and web export. |
+| `package-lock.json` | Exact npm dependency tree; update through npm rather than editing by hand. |
+| `playwright.config.js` | Starts Expo web in offline mode for browser tests and stores artifacts outside Metro's watched project tree. |
+| `tsconfig.json` | Expo TypeScript configuration; JavaScript is included, but `checkJs` is off, so typecheck is not strict JS validation. |
+| `vercel.json` | Static web export configuration for the `dist/` build. |
 
-Read migrations in ascending order; later files replace earlier RPC definitions. The final behavior is the result of the entire sequence, not the first definition of a function.
+## Assets and project notes
 
-- `0001`–`0008`: schema, room/round commands, clues, votes, scoring, lobby, snapshots, and early fixups.
-- `0009`–`0012`: membership security helper, profiles/storage/titles/deletion, and presence/cleanup.
-- `0013`–`0016`: room-code alphabet/randomness, host continuity, and seat-allocation corrections.
-- `0017`–`0022`: frozen match config, roster snapshots, waitlist/category flow, scoring/reveal correction, retry-safe voting, private Realtime, and waitlist/host leave cleanup.
-- `0023_restrict_profile_reads.sql`: limits direct profile reads to the caller and seated players sharing a room.
+| File | Purpose |
+|---|---|
+| `assets/sounds/confirm.wav` | Short optional confirmation sound used by the experience preferences. |
+| `notes/imposter-app-plan.md` | Product requirements, game rules, scoring, architecture, milestones, and acceptance criteria. |
+| `notes/implementation-outline.md` | Detailed feature outline and current operational/testing notes. |
+| `notes/changes-made.md` | Chronological change log and current known project state. Record meaningful code, migration, and deployment changes here. |
+| `notes/codebase-guide.md` | This directory/file reference, architecture guide, migration map, and verification instructions. |
+| `tasks/todo.md` | Deferred and remaining engineering tasks; keep statuses synchronized with the current implementation. |
 
-Important SQL implementation points:
+## Reference game contract
 
-- `0018_gameplay_flow.sql` owns the current `start_round`, `submit_clue`, `join_room`, `set_ready`, and scoring/reveal definitions.
-- `0020_retry_safe_voting.sql` is the final definition of `submit_ballot`, `choose_more_clues`, and `advance_continuation`.
-- `0019_snapshot_and_match_results.sql` is the final definition of `get_room_snapshot` and `finish_match`.
-- `0022_waitlist_leave_cleanup.sql` is the final definition of `leave_room` and `get_private_round`.
-- `0021_private_room_realtime.sql` authorizes private room topics and adds room-state tables to the Realtime publication.
-- `0023_restrict_profile_reads.sql` replaces the original unrestricted profile SELECT policy.
+| File | Purpose |
+|---|---|
+| `server/contracts/game.js` | Framework-independent reference validators/scorers. It is not called by the live app; PostgreSQL remains authoritative. Keep it aligned with the SQL rules if it is used or expanded. |
 
-Production has migrations through `0022` applied; migration `0023` is prepared locally and has not been applied. SQL integration tests must run against a disposable local Supabase instance or isolated staging project, never against production.
+## Client source
 
-## 7. Tests, tooling, and configuration
+### `src/components/`
 
-- `tests/unit/gameRules.test.js`: Node's built-in test runner; no external test framework is needed for the pure scorer.
-- `tests/integration/gameplay_invariants.test.sql`: pgTAP checks for migration/schema/seed invariants; not yet run in an isolated environment.
-- `eslint.config.mjs`: ESLint flat config; excludes generated/dependency directories and enables the recommended JavaScript rules with browser/Node globals.
-- `tsconfig.json`: currently accepts JavaScript files but has `checkJs: false`; a successful `npm run typecheck` does not provide strict type checking of the JavaScript app.
-- `app.json`, `babel.config.js`, `eas.json`, `vercel.json`: Expo app identity/build configuration, Babel preset, EAS build profiles, and Vercel web export configuration.
-- `supabase/config.toml`: local Supabase settings, including anonymous sign-in; this does not itself change the hosted production Auth settings.
-- `.env.example`: names the public Supabase client variables. `.env` is ignored; never copy its values into documentation.
+| File | Purpose |
+|---|---|
+| `ActionButton.js` | Themed accessible action button with primary, secondary, and disabled states. |
+| `Avatar.js` | Small emoji/color fallback avatar. Profile photos are rendered separately by the profile screen. |
+| `TextField.js` | Theme-aware `TextInput` wrapper that requires an accessibility label and forwards native input props. |
+| `ThemeToggle.js` | Accessible control for switching the persisted light/dark theme. |
 
-## 8. Known gaps and cautions for future changes
+### `src/lib/`
 
-- The room screen is a large component with phase-specific JSX. Before extracting subcomponents, preserve the three data boundaries: public snapshot, caller-private role, and local unsubmitted input.
-- Automatic cleanup is not a background job. `reconcile_room` runs when a connected room client calls `maintainRoom`; simply closing the app can leave stale membership rows.
-- An active round is aborted when a seated player explicitly leaves. Revisit only with a product decision about how to handle incomplete clue/vote turns.
-- `server/contracts/game.js` and the live SQL validator are not identical. Do not treat the reference helper as a security boundary.
-- Account deletion currently conflicts with historical foreign keys (`rooms.host_id`, `rounds.starting_user`, clue, ballot, continuation-vote, and result user IDs), so it can fail for users who hosted or played. Its UI also promises anonymized history, but the current RPC does not anonymize it.
-- `delete_my_account()` deletes avatar rows directly from `storage.objects`; this removes metadata but can leave the underlying file orphaned. Supabase object removal must use the Storage API.
-- Account deletion and anonymization need database tests against real foreign-key behavior before deployment.
-- Email password-reset UI, comprehensive E2E multiplayer automation, real-device native verification, and store release preparation remain unfinished.
+| File | Purpose |
+|---|---|
+| `authErrors.js` | Converts common Supabase auth/configuration errors to short player-facing guidance. |
+| `gameRules.js` | Pure CommonJS reference scorer used by unit tests; not used to persist live results. |
+| `recentRooms.js` | Validates and stores the four most recent room codes on the device. |
+| `roomInvites.js` | Creates web/native invite links, invokes platform sharing/clipboard fallback, and parses room/pack tokens. |
+| `supabase.js` | Builds the public-key Supabase client, manages guest/email auth, and wraps room, game, profile-support, and word-pack RPCs. It should stay a thin transport boundary. |
 
-## 9. Custom word packs
+### `src/screens/`
 
-- `src/screens/WordPacksScreen.js` provides metadata-only public browsing, an account-gated manual editor, owner management, share-link previews/copying, reports, and the moderator queue.
-- `src/lib/supabase.js` wraps the pack RPCs. The client never queries pack-entry or match-pool tables directly.
-- `src/lib/roomInvites.js` parses `?pack=<uuid>` links alongside room invites; `App.js` routes those links into the pack screen.
-- `RoomScreen.js` exposes custom pack selection to the host, beside built-in categories, and displays selected pack names in the lobby.
-- Migrations `0024`–`0026` implement ownership, bounded input, sharing, moderation, pack selection, and the frozen private match pool. A match keeps its pool if its source pack later changes or is deleted; a newly starting match revalidates that each selected pack remains eligible.
-- Moderator permissions come only from trusted Supabase `app_metadata.role = word_pack_moderator`; never grant this role through a client RPC.
-- The production project has not received these migrations. Apply them to the hosted project before deploying a client build that calls the new RPCs.
+| File | Purpose |
+|---|---|
+| `ProfileScreen.js` | Email sign-up/sign-in/recovery, guest upgrade, display name, private avatar, stats, and account deletion UI. Deletion/cascade behavior remains a known item for isolated review. |
+| `RoomScreen.js` | Lobby and complete round UI. It refreshes authorized room snapshots, fetches the current player's private role separately, calls game RPCs, and uses Realtime plus polling. Never put secrets in shared snapshots. |
+| `WordPacksScreen.js` | Pack browsing, editing, sharing, copy, report, and moderator-review UI. Secret pairs are read/written through permission-checked RPCs. |
+
+### `src/theme/`
+
+| File | Purpose |
+|---|---|
+| `ExperienceContext.js` | Device-persisted sound, haptics, and reduced-motion preferences and feedback helpers. |
+| `ThemeContext.js` | Light/dark palette provider, persisted theme choice, and `useTheme` hook. |
+| `palette.js` | Shared light palette plus spacing and radius tokens. Dark values live beside the theme provider. |
+
+## Supabase files
+
+| File | Purpose |
+|---|---|
+| `supabase/config.toml` | Local Supabase Auth/API/database settings. It does not modify hosted project settings. |
+
+Migrations run in ascending order. Later migrations replace earlier RPC definitions; review the final function definition across the sequence, not just its first occurrence.
+
+| Migration | Responsibility |
+|---|---|
+| `0001_game_schema.sql` | Base schema, scoring/phase enums, roles/secrets, ballots/results, and initial RLS. |
+| `0002_room_commands.sql` | Initial room creation and join RPCs. |
+| `0003_round_commands.sql` | Round start, private role delivery, and clue submission. |
+| `0004_voting_and_words.sql` | Initial word-pair table/seeds, ballots, and continuation votes. |
+| `0005_finalize_round.sql` | Initial server-side score finalization. |
+| `0006_lobby_and_role_ack.sql` | Lobby readiness/settings and role acknowledgements. |
+| `0007_snapshot_and_fixups.sql` | Membership-scoped snapshots and reveal advancement. |
+| `0008_clue_order_and_result_reveal.sql` | Circular clue order and reveal timing corrections. |
+| `0009_rls_membership_helper.sql` | Shared room-membership helper and policy updates. |
+| `0010_profiles_statistics_and_storage.sql` | Profile statistics, profile name updates, and private avatar storage. |
+| `0011_match_titles_and_deletion.sql` | Match completion/title calculation and account deletion RPC. |
+| `0012_presence_and_cleanup.sql` | Heartbeats, stale-host reconciliation, leave handling, and continuation deadlines. |
+| `0013_fix_room_code_randomness.sql` | Secure room-code random-byte function qualification. |
+| `0014_use_valid_room_code_alphabet.sql` | Room-code alphabet compatible with the schema constraint. |
+| `0015_prevent_null_room_hosts.sql` | Safe host handoff and empty-room handling. |
+| `0016_fix_room_seat_selection.sql` | Correct free-seat selection when joining a room. |
+| `0017_gameplay_foundation.sql` | Frozen match configuration, role snapshots, waitlist/rate limits, and normalized word checks. |
+| `0018_gameplay_flow.sql` | Authoritative lobby/round flow, clue checks, result scoring, reveal timing, and additional seeded words. |
+| `0019_snapshot_and_match_results.sql` | Waitlist-aware snapshots, result details, match totals, titles, and lobby return after finish. |
+| `0020_retry_safe_voting.sql` | Serialized/editable ballots, deadline-based continuation choices, and retry-safe advancement. |
+| `0021_private_room_realtime.sql` | Private room-topic authorization and Realtime publication membership. |
+| `0022_waitlist_leave_cleanup.sql` | Waitlist departure, safe host transfer, and time-aware private role disclosure. |
+| `0023_restrict_profile_reads.sql` | Limits direct profile reads to self and room peers. |
+| `0024_custom_word_packs.sql` | Pack ownership, content validation, sharing/report/moderation RPCs, lobby selection, and private match word pools. |
+| `0025_word_pack_resubmission.sql` | Makes eligible pack resubmission idempotent. |
+| `0026_validate_selected_packs.sql` | Revalidates selected packs when a match is created. |
+| `0027_fix_round_word_categories.sql` | Fixes category-array matching in `start_round`, which otherwise prevented new matches from loading the selected word pool. |
+
+The local stack in this workspace has migrations through `0027`. Production migration status must be checked against the linked project before a release; this guide does not claim a production deployment state.
+
+## Tests and test commands
+
+| File | Purpose |
+|---|---|
+| `tests/unit/gameRules.test.js` | Node built-in tests for scorer boundaries, multiple imposters, and invalid ballots. |
+| `tests/integration/gameplay_invariants.test.sql` | pgTAP checks for gameplay schema/security/seed invariants. |
+| `tests/integration/word_packs.test.sql` | pgTAP checks for pack tables, access boundaries, and validation trigger. |
+| `tests/integration/full_game.test.sql` | Transaction-rolled-back four-player RPC simulation from room creation through match finish. |
+| `tests/e2e/landing.spec.js` | Chromium smoke tests for landing-page room controls and missing-name feedback. |
+
+| Command | What it runs |
+|---|---|
+| `npm run lint` | ESLint over the source and config files. |
+| `npm run typecheck` | TypeScript compiler check; JS `checkJs` is disabled. |
+| `npm run test:unit` | Fast pure-rule unit tests. |
+| `npm run test:integration` | pgTAP against the local Supabase database; start local Supabase first. Never point this test set at production. |
+| `npm run test:e2e` | Playwright Chromium tests; installs/uses a local Expo web server in offline mode. Install browser once with `npx playwright install chromium`. |
+| `npm run build:web` | Production Expo static export into ignored `dist/`. |
+| `npm run check` | Lint, typecheck, unit tests, and web export. |
+| `npm run test:all` | Full available suite: `check`, local database integration, and browser tests. Requires local Supabase plus Playwright Chromium. |
+
+## Runtime flow and boundaries
+
+1. `App.js` creates or resumes an anonymous/email identity when a room action needs one, then routes into `RoomScreen`.
+2. The host configures scoring, imposters, and word sources. The server validates the configuration and snapshots it into a match.
+3. `start_round` snapshots seats and roles and chooses a word from a private match pool. `get_private_round` returns only the caller's word or hint/role.
+4. All players acknowledge roles; clue submission follows a server-selected circular turn order.
+5. Each player submits an editable ballot. The final ballot advances the round and locks voting.
+6. Players may revise their extra-clue/reveal choice until the shared deadline. A strict majority decides whether another clue pass begins.
+7. Server-timed reveal progression leads to one-time scoring and results. The host starts another round or finishes the match and awards eligible titles.
+
+The UI may show shared roster/clues/progress, but role/word data remains private until the authorized reveal. Ballots remain private until results. The client never awards points.
+
+## Known operational limits
+
+- The local database test wraps its fixtures in a transaction and rolls them back. The full-game SQL simulation exercises RPC behavior, not several simultaneous browser sessions.
+- Playwright currently smoke-tests the landing page; true four/eight-browser online multiplayer, disconnect/reconnect, and native-device play require further coverage.
+- `reconcile_room` runs when a connected client calls `maintainRoom`; it is not a scheduled cleanup job.
+- Account deletion and historical foreign-key behavior have not been fully verified. Keep deletion testing isolated and review how rooms and completed game records reference the user before changing that flow.
+- `.env`, generated exports, package installation folders, and local Supabase branch metadata are intentionally excluded from the tracked source map.

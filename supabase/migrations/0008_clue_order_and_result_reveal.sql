@@ -1,3 +1,4 @@
+-- Enforce circular clue order and advance the round after its reveal delay.
 create or replace function public.submit_clue(p_round uuid, p_clue text, p_version bigint)
 returns bigint language plpgsql security definer set search_path = '' as $$
 declare v_round public.rounds; v_expected uuid; v_offset integer; v_start_seat integer; v_room uuid;

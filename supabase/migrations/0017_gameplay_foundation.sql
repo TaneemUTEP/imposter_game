@@ -1,3 +1,4 @@
+-- Add frozen match settings, role snapshots, the waitlist, limits, and word checks.
 alter table public.rooms
   add column enabled_categories text[] not null default array['Food','Animals','Places','Objects','Nature','Activities'],
   add column create_command_id uuid;

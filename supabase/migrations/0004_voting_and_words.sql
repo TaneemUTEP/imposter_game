@@ -1,3 +1,4 @@
+-- Seed the first word pairs and add ballot plus continuation-vote RPCs.
 create table public.word_pairs (
   id bigint generated always as identity primary key,
   category text not null,

@@ -1,3 +1,4 @@
+-- Calculate round outcomes on the server and persist scores exactly once.
 create or replace function public.finalize_round(p_round uuid)
 returns void language plpgsql security definer set search_path = '' as $$
 declare

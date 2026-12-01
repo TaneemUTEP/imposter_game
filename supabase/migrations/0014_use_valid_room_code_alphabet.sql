@@ -1,3 +1,4 @@
+-- Restrict generated room codes to the alphabet allowed by rooms.code_check.
 create or replace function public.create_room(p_display_name text)
 returns jsonb
 language plpgsql

@@ -1,3 +1,4 @@
+-- Authorize room-scoped private Realtime topics and publish room state tables.
 create policy "room members use private channels" on realtime.messages
 for select to authenticated using (
   case when realtime.topic() ~ '^room:[0-9a-fA-F-]{36}$'

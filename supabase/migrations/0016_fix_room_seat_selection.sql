@@ -1,3 +1,4 @@
+-- Select a genuinely free seat before accepting a player into a room.
 create or replace function public.join_room(p_code text, p_display_name text)
 returns jsonb
 language plpgsql

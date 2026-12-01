@@ -1,3 +1,4 @@
+-- Restrict room reads to members and expose a safe snapshot/reveal progression.
 drop policy if exists "members read own roster" on public.room_members;
 create policy "members read own roster" on public.room_members for select to authenticated using (
   exists (select 1 from public.room_members mine where mine.room_id = public.room_members.room_id and mine.user_id = auth.uid())
