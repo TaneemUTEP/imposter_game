@@ -1,0 +1,20 @@
+const { defineConfig } = require('@playwright/test');
+const os = require('node:os');
+const path = require('node:path');
+
+module.exports = defineConfig({
+  testDir: './tests/e2e',
+  outputDir: path.join(os.tmpdir(), 'imposter-playwright-results'),
+  reporter: 'list',
+  use: {
+    baseURL: 'http://127.0.0.1:8081',
+    browserName: 'chromium',
+    headless: true,
+  },
+  webServer: {
+    command: 'npm run web -- --offline --port 8081',
+    url: 'http://127.0.0.1:8081',
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+  },
+});

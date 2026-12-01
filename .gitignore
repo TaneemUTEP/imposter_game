@@ -7,4 +7,6 @@ web-build/
 .supabase-home/
 supabase/.temp/
 coverage/
+test-results/
+playwright-report/
 *.log
