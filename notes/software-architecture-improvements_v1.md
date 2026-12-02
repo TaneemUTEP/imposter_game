@@ -83,7 +83,7 @@ The SQL full-game simulation covers room setup, role assignment/private role pay
 ## Follow-up architecture drift review — 2026-12-02
 
 - Moved `App.js` room commands to `roomApi` and auth-state subscription to `authApi`; moved `WordPacksScreen` identity lookup to `authApi` and pack operations to `wordPackApi`.
-- Removed the redundant direct `@lottiefiles/dotlottie-react` dependency declaration (`lottie-react-native` still installs it as an optional peer dependency) and unused `expo-status-bar` declaration. The app uses React Native's `StatusBar` and `lottie-react-native` for its reveal celebration.
+- Removed the unused `expo-status-bar` declaration. The app uses React Native's `StatusBar` and `lottie-react-native` for its reveal celebration. A direct `@lottiefiles/dotlottie-react` dependency is required because the React Native Lottie web entry point imports it; this declaration was restored after a Vercel clean-install build exposed the optional-peer gap.
 - Removed the unreachable landing-page room notice that still claimed the live lobby was a future feature, plus its unused styles.
 - Added `.playwright-cli/` and `supabase/.branches/` to `.gitignore` because they are local generated artifacts documented in the codebase guide.
 - Updated stale code inventory, typecheck, and deployment notes. Lint, both typechecks, unit tests, web export, and all five Playwright tests passed. SQL integration was blocked because local Docker/Postgres was unavailable.

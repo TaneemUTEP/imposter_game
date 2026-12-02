@@ -6,17 +6,25 @@ Chronological record of shipped changes. Add a dated entry here after each meani
 
 - Git branch: `main`
 - Production migrations through `0028` and the `report-client-event` Edge Function have been deployed and verified. The exact Vercel source revision remains unverified.
-- The 2026-12-02 architecture cleanup adds generated Supabase types and targeted API-boundary type checking, routes app auth and room operations through domain APIs, removes the unused compatibility barrel and redundant direct dependency declarations, removes unreachable UI, and refreshes generated-file ignores and architecture docs.
+- The 2026-12-02 architecture cleanup adds generated Supabase types and targeted API-boundary type checking, routes app auth and room operations through domain APIs, removes the unused compatibility barrel and `expo-status-bar`, restores the required direct web Lottie dependency, removes unreachable UI, and refreshes generated-file ignores and architecture docs.
 - Latest client check: lint, both TypeScript checks, 14 unit tests, web export, and 5 Playwright checks passed. SQL integration was blocked because Docker/Postgres at `127.0.0.1:54322` was unavailable.
 - Use `npm run test:all` for all available local checks. It requires local Supabase and the Playwright Chromium browser.
 
 ### 2026-12-02 — Repository architecture drift cleanup
 
-- Changed: Routed the app's auth event subscription and room commands through `authApi` and `roomApi`; migrated both screens to domain API imports; removed the unused `supabase.js` compatibility barrel and redundant direct `@lottiefiles/dotlottie-react` and `expo-status-bar` declarations; deleted the unreachable pre-room-screen notice; ignored Playwright CLI snapshots and Supabase branch metadata.
+- Changed: Routed the app's auth event subscription and room commands through `authApi` and `roomApi`; migrated both screens to domain API imports; removed the unused `supabase.js` compatibility barrel and unused `expo-status-bar` declaration; deleted the unreachable pre-room-screen notice; ignored Playwright CLI snapshots and Supabase branch metadata. The direct `@lottiefiles/dotlottie-react` declaration was restored after Vercel's clean install showed its optional-peer install was insufficient for web bundling.
 - Why: Remove architectural leftovers and stale repository metadata after splitting the client API by domain.
 - Files: `App.js`, `src/lib/authApi.js`, `src/lib/supabase.js` (removed), `src/screens/RoomScreen.js`, `src/screens/WordPacksScreen.js`, `package.json`, `.gitignore`, and architecture docs.
 - Verification: Lint, both typechecks, 14 unit tests, web export, 5 Playwright tests, and `git diff --check` passed. SQL integration remains blocked by the unavailable local Docker/Postgres engine.
 - Deployment status: no production database changes were part of this cleanup.
+
+### 2026-12-02 — Restore clean-install Lottie web dependency
+
+- Changed: Declared `@lottiefiles/dotlottie-react` directly so Vercel's clean dependency install includes the package imported by `lottie-react-native`'s web entry point.
+- Why: Vercel failed to bundle commit `bdea258` because it omitted the optional peer dependency.
+- Files: `package.json`, `package-lock.json`, and this deployment log.
+- Verification: `npm ci` succeeded; lint, both typechecks, 14 unit tests, web export, and 5 Playwright tests passed. The Vercel error is addressed by making its required web runtime dependency explicit.
+- Deployment status: no Supabase changes; pushing this fix will trigger a Vercel redeploy.
 
 ### 2026-12-01 — Architecture reliability improvements
 
