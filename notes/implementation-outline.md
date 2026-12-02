@@ -4,7 +4,7 @@ Current map of the implemented product, code, database, and remaining work. This
 
 ## 1. Product at a glance
 
-Imposter is a private-room, word-based social deduction game for the web and Expo native targets. Players use a six-character room code, receive private roles, give clues in turn, vote on suspected imposters, decide whether to request another clue pass, and see a timed reveal with scoring.
+Imposter is a private-room, word-based social deduction game for the web and Expo native targets. Players use a six-character room code, receive private roles, give unique-in-match clues in turn, choose by majority whether to reveal, then vote on suspected imposters and see a timed reveal with scoring.
 
 The application uses Expo, React Native, and React Native Web. Supabase supplies authentication, PostgreSQL, storage, and Realtime. PostgreSQL functions are authoritative for room membership, game phases, ballots, scoring, and results.
 
@@ -34,9 +34,9 @@ The application uses Expo, React Native, and React Native Web. Supabase supplies
 
 1. The host starts a round. The server snapshots player names/seats and match settings, picks a random starting player, assigns one or two imposters, and selects a word/hint.
 2. Civilians receive the secret word. Imposters receive a hint but not the word. Each player acknowledges their role card before clues begin.
-3. Each player submits one clue in stable seat order, beginning with the random starter. A clue is one word, up to 30 characters, and cannot be a link or the normalized secret word. A submitted clue cannot be edited.
-4. Each player selects exactly the configured number of suspects and can edit their ballot until the final ballot changes the round phase. Imposters vote too. The UI shows who has voted without revealing other players' selections.
-5. A shared 15-second continuation decision opens. Players may change More clues/Reveal until the deadline. Missing choices count as Reveal. More clue passes preserve roles and word, clear ballots, and select a new starter.
+3. Each player submits one clue in stable seat order, beginning with the random starter. A clue is one word, up to 30 characters, and cannot be a link or the normalized secret word. A submitted clue cannot be edited. Normalized clue words are unique across the entire match; a word can be reused in a later match.
+4. After each complete clue pass, a shared 15-second decision asks players to choose More clues or Reveal. Choices remain editable until the deadline. Suspect voting opens only when strictly more than half of all players choose Reveal. Missing choices do not count as Reveal; without a Reveal majority, another clue pass begins with roles and word preserved and a new starter.
+5. After the Reveal majority, each player selects exactly the configured number of suspects and can edit their ballot until the final ballot changes the round phase. Imposters vote too. The UI shows who has voted without revealing other players' selections. Once all ballots are in, the timed roulette reveal begins.
 6. The reveal animates for four seconds plus 1.5 seconds for each additional imposter. Imposters are exposed in stable seat order; the word, complete results, and ballots become available at the reveal's end.
 7. The backend stores each round result once. The host may start another round or finish the match. On match finish, the app calculates titles from scored results.
 
@@ -91,7 +91,7 @@ The client-side reference implementation in `src/lib/gameRules.js` exists for te
 
 ## 6. Database migration map
 
-The local Supabase stack has migrations through `0028`. Linked production history was verified through `0028` on 2026-12-01; the cleanup cron and telemetry Edge Function were also verified deployed. The exact Vercel source revision remains unverified.
+Migration `0029` is applied and tested locally; it is pending production application. Linked production history through `0028` was verified on 2026-12-01; the cleanup cron and telemetry Edge Function were also verified deployed. The exact Vercel source revision remains unverified.
 
 | Migration | Main responsibility |
 |---|---|
@@ -122,8 +122,10 @@ The local Supabase stack has migrations through `0028`. Linked production histor
 | `0025_word_pack_resubmission.sql` | Made submission idempotent when an edited or rejected pack is already pending. |
 | `0026_validate_selected_packs.sql` | Revalidates selected pack status and pair count as a match starts, while active matches retain their private word snapshot. |
 | `0027_fix_round_word_categories.sql` | Fixes category-array matching in `start_round` so the word pool loads when a match starts. |
+| `0028_expire_inactive_rooms.sql` | Closes rooms with no member heartbeat for one hour and retains completed match history. |
+| `0029_unique_clues_and_reveal_majority.sql` | Enforces match-wide clue uniqueness and opens suspect voting only after a strict Reveal majority. |
 
-The local Supabase database has migrations through `0028`. Do not infer hosted migration status from local history.
+Local Supabase migration `0029` has been applied and its integration suite passed. Production migration status remains through `0028`; do not infer hosted migration status from local history.
 
 ## 7. Security and data boundaries
 

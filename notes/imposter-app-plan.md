@@ -37,12 +37,10 @@ Use these terms consistently throughout the UI, code, and documentation:
 2. The backend selects the word, assigns roles randomly, and chooses a random starting player.
 3. Each player privately opens their role card.
 4. Starting from the selected player, everyone submits one clue in the room’s stable seating order.
-5. Everyone selects exactly as many suspects as there are imposters.
-6. Players can change submitted votes until the final required vote arrives.
-7. The backend atomically locks all suspect votes.
-8. A **15-second “More clues or reveal?” decision** opens.
-9. If more than half of all round participants choose more clues, start another clue pass.
-10. Otherwise, run the roulette reveal and show results.
+5. After every complete clue pass, a **15-second “More clues or reveal?” decision** opens. Players can change their choice until the deadline.
+6. Suspect voting opens only if strictly more than half of all players choose Reveal. If that majority is not reached, start another clue pass; do not automatically reveal or start suspect voting.
+7. After the Reveal majority, everyone selects exactly as many suspects as there are imposters. Players can change submitted votes until the final required vote arrives.
+8. The backend atomically locks all suspect votes, then runs the roulette reveal and shows results.
 11. Award points once and update statistics.
 12. The host starts the next round or ends the match.
 
@@ -59,6 +57,7 @@ The first submitted clue begins only after everyone acknowledges their role card
 ### Clues and suspect votes
 
 - Each player gets one clue submission per pass.
+- A normalized clue word can be used only once during a match, even by a different player or in a later clue pass. The same word can be used in another match.
 - Clues become visible to everyone immediately after submission.
 - Accept one word, allowing internal hyphens or apostrophes; reject spaces, links, empty input, and input longer than 30 characters.
 - Reject a clue that exactly matches the secret word after normalization. Show a generic rejection message.
@@ -67,7 +66,7 @@ The first submitted clue begins only after everyone acknowledges their role card
 - Imposters submit suspect votes too, preserving the bluff.
 - Only civilian votes determine whether an imposter was caught and how many civilians they fooled.
 - Before reveal, show who has voted but hide every other player’s selections.
-- Additional-clue choices remain editable until the 15-second deadline. Missing choices count as “reveal.”
+- Reveal/More clues choices remain editable until the 15-second deadline. Missing choices do not count as Reveal; a strict majority of explicit Reveal choices is required before suspect voting.
 
 ## 2. Scoring, results, titles, and profiles
 

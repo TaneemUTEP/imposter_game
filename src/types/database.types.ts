@@ -165,6 +165,29 @@ export type Database = {
         }
         Relationships: []
       }
+      match_clue_words: {
+        Row: {
+          match_id: string
+          normalized_word: string
+        }
+        Insert: {
+          match_id: string
+          normalized_word: string
+        }
+        Update: {
+          match_id?: string
+          normalized_word?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_clue_words_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       match_word_pool: {
         Row: {
           hint: string

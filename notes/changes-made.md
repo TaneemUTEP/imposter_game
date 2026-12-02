@@ -10,6 +10,14 @@ Chronological record of shipped changes. Add a dated entry here after each meani
 - Latest client check: lint, both TypeScript checks, 14 unit tests, web export, and 5 Playwright checks passed. SQL integration was blocked because Docker/Postgres at `127.0.0.1:54322` was unavailable.
 - Use `npm run test:all` for all available local checks. It requires local Supabase and the Playwright Chromium browser.
 
+### 2026-12-02 — Match-wide clue uniqueness and reveal majority gate
+
+- Changed: A normalized clue word can be used only once in a match; the same word is allowed in later matches. Suspect voting is unavailable until strictly more than half of the players choose Reveal. If the 15-second choice window ends without that majority, another clue pass begins. Roulette/reveal remains after ballots are submitted.
+- Why: Enforce the requested duplicate-clue rule and make players explicitly agree to reveal before suspect voting.
+- Files/migrations: `supabase/migrations/0029_unique_clues_and_reveal_majority.sql`, `src/types/database.types.ts`, `src/screens/RoomScreen.js`, `src/screens/room/RoomPanels.js`, `tests/integration/full_game.test.sql`, `tests/e2e/room-phases.spec.js`, and implementation docs.
+- Verification: Migration `0029` applied to local Supabase. `npm run test:integration` passed (81 pgTAP assertions across 6 files); `npm run check`, `npm run test:e2e` (5 checks), and `git diff --check` passed.
+- Deployment status: Migration `0029` is not applied to production. Git push is the requested next release action; production database migration remains separate.
+
 ### 2026-12-02 — Repository architecture drift cleanup
 
 - Changed: Routed the app's auth event subscription and room commands through `authApi` and `roomApi`; migrated both screens to domain API imports; removed the unused `supabase.js` compatibility barrel and unused `expo-status-bar` declaration; deleted the unreachable pre-room-screen notice; ignored Playwright CLI snapshots and Supabase branch metadata. The direct `@lottiefiles/dotlottie-react` declaration was restored after Vercel's clean install showed its optional-peer install was insufficient for web bundling.

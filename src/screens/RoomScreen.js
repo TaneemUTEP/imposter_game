@@ -20,7 +20,7 @@ import { listWordPacks } from '../lib/wordPackApi';
  * turns, votes, phase transitions, and scores; this component holds only the
  * current snapshot and temporary form/animation state.
  *
- * Server phases render as: roles -> clues -> voting -> continue_vote -> reveal
+ * Server phases render as: roles -> clues -> continue_vote -> voting -> reveal
  * -> results. `aborted` and a finished match return to the lobby panel. A
  * player's secret is fetched separately and must never be added to the shared
  * snapshot shape.
@@ -129,7 +129,11 @@ export function RoomScreen({ room, onLeave }) {
     tap();
     setBusy(true); setError('');
     try { await operation(); await refresh(); }
-    catch (cause) { setError(cause.message || 'That action did not go through.'); }
+    catch (cause) {
+      setError(cause.message === 'CLUE_ALREADY_USED'
+        ? 'That word was already used in this game. Choose a different clue.'
+        : cause.message || 'That action did not go through.');
+    }
     finally { setBusy(false); }
   }
 

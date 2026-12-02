@@ -126,16 +126,16 @@ test('renders all room phases and refreshes the authoritative snapshot after app
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  phase = 'voting';
+  phase = 'continue_vote';
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await expect(page.getByText('Who are the imposters?', { exact: true })).toBeVisible();
+  await expect(page.getByText('Ready to reveal the imposters?', { exact: true })).toBeVisible();
   await expect.poll(() => snapshotCalls).toBeGreaterThan(snapshotsBeforeResume);
 
   for (const [nextPhase, heading] of [
-    ['continue_vote', 'Want another clue pass?'],
+    ['voting', 'Who are the imposters?'],
     ['reveal', /The reveal/],
     ['results', 'Round results'],
   ]) {

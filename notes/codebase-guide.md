@@ -157,8 +157,9 @@ Migrations run in ascending order. Later migrations replace earlier RPC definiti
 | `0026_validate_selected_packs.sql` | Revalidates selected packs when a match is created. |
 | `0027_fix_round_word_categories.sql` | Fixes category-array matching in `start_round`, which otherwise prevented new matches from loading the selected word pool. |
 | `0028_expire_inactive_rooms.sql` | Closes rooms with no member heartbeat for one hour, aborts unfinished rounds, retains match history, and schedules the cleanup job. |
+| `0029_unique_clues_and_reveal_majority.sql` | Enforces match-wide clue uniqueness; opens suspect voting only after a strict Reveal majority, otherwise starting another clue pass at the deadline. |
 
-The local stack has migrations through `0028`; linked production history was verified through `0028` on 2026-12-01. The room-cleanup cron job and `report-client-event` Edge Function were also verified deployed. The exact Vercel source revision remains unverified.
+Migration `0029` is applied and tested on the local Supabase stack; production history remains through `0028` until a separate production release. The room-cleanup cron job and `report-client-event` Edge Function were also verified deployed. The exact Vercel source revision remains unverified.
 
 ## Tests and test commands
 
@@ -192,9 +193,10 @@ The local stack has migrations through `0028`; linked production history was ver
 2. The host configures scoring, imposters, and word sources. The server validates the configuration and snapshots it into a match.
 3. `start_round` snapshots seats and roles and chooses a word from a private match pool. `get_private_round` returns only the caller's word or hint/role.
 4. All players acknowledge roles; clue submission follows a server-selected circular turn order.
-5. Each player submits an editable ballot. The final ballot advances the round and locks voting.
-6. Players may revise their extra-clue/reveal choice until the shared deadline. A strict majority decides whether another clue pass begins.
-7. Server-timed reveal progression leads to one-time scoring and results. The host starts another round or finishes the match and awards eligible titles.
+5. Normalized clue words cannot be repeated within a match; a new match starts with a fresh clue list.
+6. After each full clue pass, players choose More clues or Reveal during a shared 15-second window. Suspect voting opens only if strictly more than half of players choose Reveal. Missing choices do not count as Reveal; without a majority, another clue pass starts.
+7. Each player submits an editable suspect ballot after the Reveal majority. The final ballot advances the round to its timed reveal.
+8. Server-timed reveal progression leads to one-time scoring and results. The host starts another round or finishes the match and awards eligible titles.
 
 The UI may show shared roster/clues/progress, but role/word data remains private until the authorized reveal. Ballots remain private until results. The client never awards points.
 

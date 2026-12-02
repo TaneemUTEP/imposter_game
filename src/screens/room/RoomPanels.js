@@ -460,7 +460,9 @@ export function CluePhase(props) {
   return (
     <>
       <Text style={styles.heading}>Clue pass</Text>
-      <Text style={styles.sub}>One word per player, in order.</Text>
+      <Text style={styles.sub}>
+        One unused word per player, in order. Clues cannot repeat anywhere in this game.
+      </Text>
       <View style={styles.turnNotice}>
         <Text style={styles.turnLabel}>UP NEXT</Text>
         <Text style={styles.turnName}>
@@ -567,11 +569,11 @@ export function ContinuationPhase(props) {
     props;
   return (
     <>
-      <Text style={styles.heading}>Want another clue pass?</Text>
+      <Text style={styles.heading}>Ready to reveal the imposters?</Text>
       <Text style={styles.sub}>
-        {round.submitted_continuations}/{members.length} choices in. Choices
-        stay editable until the 15-second timer ends; missing choices count as
-        “Reveal.”
+        {round.submitted_continuations}/{members.length} choices in. Choose
+        Reveal by the end of the 15-second timer. Suspect voting opens only if
+        more than half the players choose Reveal; otherwise, another clue pass begins.
       </Text>
       <View style={styles.actions}>
         <ActionButton
