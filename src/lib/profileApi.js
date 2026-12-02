@@ -8,11 +8,13 @@ export async function getMyProfile() {
 }
 
 /** Save the current user's display name through the owner-checked RPC. */
+/** @param {string} displayName */
 export async function updateMyProfile(displayName) {
   return callRpc('update_my_profile', { p_name: displayName.trim() });
 }
 
 /** Get a short-lived URL for an avatar stored in the private bucket. */
+/** @param {string} path */
 export async function getProfileAvatarUrl(path) {
   if (!supabase) throw new Error('BACKEND_NOT_CONFIGURED');
   const { data, error } = await supabase.storage.from('avatars').createSignedUrl(path, 3600);
@@ -24,10 +26,12 @@ export async function getProfileAvatarUrl(path) {
 }
 
 /** Upload the current user's avatar and save its private storage path. */
+/** @param {Blob} blob */
 export async function uploadProfileAvatar(blob) {
   if (!supabase) throw new Error('BACKEND_NOT_CONFIGURED');
   const { data: { user }, error: userError } = await supabase.auth.getUser();
   if (userError) throw userError;
+  if (!user) throw new Error('AUTH_REQUIRED');
   const path = `${user.id}/avatar.jpg`;
   const { error: uploadError } = await supabase.storage
     .from('avatars')

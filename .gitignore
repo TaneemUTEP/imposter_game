@@ -9,4 +9,6 @@ supabase/.temp/
 coverage/
 test-results/
 playwright-report/
+.playwright-cli/
+supabase/.branches/
 *.log

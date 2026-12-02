@@ -1,0 +1,20 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "checkJs": true,
+    "allowJs": true,
+    "noEmit": true
+  },
+  "include": [
+    "src/lib/authApi.js",
+    "src/lib/clientTelemetry.js",
+    "src/lib/profileApi.js",
+    "src/lib/roomApi.js",
+    "src/lib/roundApi.js",
+    "src/lib/rpc.js",
+    "src/lib/supabaseClient.js",
+    "src/lib/telemetry.js",
+    "src/lib/wordPackApi.js",
+    "src/types/database.types.ts"
+  ]
+}

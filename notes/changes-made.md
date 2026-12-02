@@ -2,14 +2,21 @@
 
 Chronological record of shipped changes. Add a dated entry here after each meaningful implementation, migration, or deployment. For the current feature map and behavioral details, see [implementation-outline.md](implementation-outline.md).
 
-## Current working snapshot — 2026-12-01
+## Current working snapshot — 2026-12-02
 
 - Git branch: `main`
-- The local Supabase database has migrations through `0028`; read-only linked status shows production through `0026`, with `0027` and `0028` pending there.
-- The Vercel site returned HTTP 200 during a read-only check; the live source revision is not confirmed, and the current local changes are not pushed.
-- Latest `npm run test:all` passed: lint, typecheck, 14 unit tests, web export, 69 local pgTAP checks, and 5 Playwright checks.
+- Production migrations through `0028` and the `report-client-event` Edge Function have been deployed and verified. The exact Vercel source revision remains unverified.
+- The 2026-12-02 architecture cleanup adds generated Supabase types and targeted API-boundary type checking, routes app auth and room operations through domain APIs, removes the unused compatibility barrel and redundant direct dependency declarations, removes unreachable UI, and refreshes generated-file ignores and architecture docs.
+- Latest client check: lint, both TypeScript checks, 14 unit tests, web export, and 5 Playwright checks passed. SQL integration was blocked because Docker/Postgres at `127.0.0.1:54322` was unavailable.
 - Use `npm run test:all` for all available local checks. It requires local Supabase and the Playwright Chromium browser.
-- No production database change or Git push was performed.
+
+### 2026-12-02 — Repository architecture drift cleanup
+
+- Changed: Routed the app's auth event subscription and room commands through `authApi` and `roomApi`; migrated both screens to domain API imports; removed the unused `supabase.js` compatibility barrel and redundant direct `@lottiefiles/dotlottie-react` and `expo-status-bar` declarations; deleted the unreachable pre-room-screen notice; ignored Playwright CLI snapshots and Supabase branch metadata.
+- Why: Remove architectural leftovers and stale repository metadata after splitting the client API by domain.
+- Files: `App.js`, `src/lib/authApi.js`, `src/lib/supabase.js` (removed), `src/screens/RoomScreen.js`, `src/screens/WordPacksScreen.js`, `package.json`, `.gitignore`, and architecture docs.
+- Verification: Lint, both typechecks, 14 unit tests, web export, 5 Playwright tests, and `git diff --check` passed. SQL integration remains blocked by the unavailable local Docker/Postgres engine.
+- Deployment status: no production database changes were part of this cleanup.
 
 ### 2026-12-01 — Architecture reliability improvements
 
@@ -33,7 +40,7 @@ Chronological record of shipped changes. Add a dated entry here after each meani
 - Why: Verify that SQL remains the gameplay authority while the JavaScript reference stays aligned, and make common recovery failures diagnosable without logging request or player data.
 - Files/migrations: `src/lib/rpc.js`, `src/lib/clientTelemetry.js`, domain API modules, `server/contracts/game.js`, `tests/unit/`, `tests/integration/`, `tests/e2e/room-phases.spec.js`, and test documentation.
 - Verification: `npm run test:all` passed: lint, typecheck, 14 unit tests, web export, 69 local pgTAP checks, and 5 Playwright browser checks. The browser phase/resume walkthrough used a mocked single-player backend; SQL recovery simulations used rolled-back local fixtures.
-- Deployment status: No production migration, Git push, or deployment performed. Read-only checks found production at migration `0026`; local migrations `0027` and `0028` remain pending there. The Vercel page responded with HTTP 200, but its source revision was not verified.
+- Deployment status at the time of this entry: migrations `0027`/`0028` and the function were awaiting release. They are now deployed and verified; see the current snapshot above. The Vercel source revision is still unverified.
 
 ### 2026-12-01 - Profile API and centralized telemetry follow-up
 
@@ -41,7 +48,15 @@ Chronological record of shipped changes. Add a dated entry here after each meani
 - Why: Complete domain boundaries and cover the remaining recovery scenarios while ensuring request data, player identifiers, backend messages, and storage paths never reach telemetry logs.
 - Files: `src/lib/authApi.js`, `src/lib/profileApi.js`, `src/lib/clientTelemetry.js`, `src/lib/telemetry.js`, `src/lib/rpc.js`, `src/screens/ProfileScreen.js`, `src/screens/RoomScreen.js`, `supabase/functions/report-client-event/`, `supabase/config.toml`, unit/integration/browser tests, and architecture notes.
 - Verification: `npm run test:all` passed (lint, typecheck, 14 unit tests, web export, 69 local pgTAP checks, and 5 Playwright checks). The Edge Function input validator is unit-tested; browser reporting was verified against a mocked endpoint. The function was not deployed to production.
-- Deployment status: Production services unchanged. Migrations `0027`/`0028` and the Edge Function need a separate release; exact Vercel source revision remains unverified.
+- Deployment status at the time of this entry: production migration/function release was still pending. They are now deployed and verified; see the current snapshot above. The Vercel source revision remains unverified.
+
+### 2026-12-01 — API boundary typing and room coordinator cleanup
+
+- Changed: Generated Supabase database types and enabled JavaScript type checking for the API boundary modules. Routed auth lookups through `authApi`, moved room Realtime ownership into `roomApi`, and changed `RoomScreen` and `WordPacksScreen` to import from domain APIs instead of the compatibility barrel. Removed the last direct Supabase Auth call from a screen.
+- Why: Make `typecheck` cover the client/server boundary and keep screen components from reaching directly into Supabase Auth or Realtime.
+- Files: `src/types/database.types.ts`, `tsconfig.api.json`, `package.json`, `src/lib/`, `src/screens/RoomScreen.js`, `notes/codebase-guide.md`, `notes/implementation-outline.md`, and `tasks/todo.md`.
+- Verification: lint, both TypeScript checks, 14 unit tests, web export, and 5 Playwright checks passed after the screen boundary cleanup. SQL integration could not connect because the local Docker/Postgres service was unavailable.
+- Deployment status: local changes only; not committed or pushed.
 
 ## Change history
 

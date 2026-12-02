@@ -1,6 +1,6 @@
 # Imposter App — Implementation Outline
 
-Current map of the implemented product, code, database, and remaining work. This describes the repository as of **2026-11-30**. The original product specification remains in [imposter-app-plan.md](imposter-app-plan.md); the [codebase guide](codebase-guide.md) is the exhaustive folder and file inventory.
+Current map of the implemented product, code, database, and remaining work. This describes the repository as of **2026-12-02**. The original product specification remains in [imposter-app-plan.md](imposter-app-plan.md); the [codebase guide](codebase-guide.md) is the exhaustive folder and file inventory.
 
 ## 1. Product at a glance
 
@@ -62,11 +62,10 @@ The client-side reference implementation in `src/lib/gameRules.js` exists for te
 
 | Path | Responsibility |
 |---|---|
-| `App.js` | Landing page, saved guest name, account/profile entry, password-recovery event routing, and room-screen routing. |
+| `App.js` | Landing page, saved guest name, account/profile entry, and room routing; auth events and room commands go through `authApi` and `roomApi`. |
 | `src/screens/RoomScreen.js` | Room coordinator for snapshots, private role loading, server commands, and shared UI state. |
 | `src/screens/room/RoomPanels.js` | Lobby and active-round panels with focused role, clue, voting, continuation, reveal, and results phase components. |
 | `src/screens/ProfileScreen.js` | Guest/account flows, password reset, profile editing, avatar upload, statistics, sign-out, and account deletion request. |
-| `src/lib/supabase.js` | Compatibility export barrel for the Supabase client and domain APIs. |
 | `src/lib/rpc.js` | Shared database-RPC call boundary with sanitized error telemetry. |
 | `src/lib/clientTelemetry.js`, `src/lib/telemetry.js` | Allowlisted event builders and delivery to the JWT-protected Supabase Edge log sink. |
 | `src/lib/authApi.js`, `src/lib/roomApi.js`, `src/lib/roundApi.js`, `src/lib/profileApi.js`, `src/lib/wordPackApi.js` | Auth, room, round, profile, and word-pack client boundaries. RPC calls share the `rpc.js` error path. |
@@ -75,6 +74,7 @@ The client-side reference implementation in `src/lib/gameRules.js` exists for te
 | `src/lib/recentRooms.js` | Device-local recent room code storage. |
 | `src/theme/ExperienceContext.js` | Persisted sound, haptic, and reduced-motion preferences. |
 | `src/lib/gameRules.js` | Pure reference scorer used by unit tests; not the production scoring authority. |
+| `src/types/database.types.ts`, `tsconfig.api.json` | Generated schema types and targeted JavaScript checking for the Supabase API boundary. |
 | `src/components/` | Shared buttons, text fields, avatar, and theme control. |
 | `src/theme/` | Color palettes and theme context. |
 | `supabase/migrations/` | PostgreSQL schema, RLS policies, RPCs, seeds, and Realtime setup. |
@@ -91,7 +91,7 @@ The client-side reference implementation in `src/lib/gameRules.js` exists for te
 
 ## 6. Database migration map
 
-The local Supabase stack has migrations through `0028`. Production migration history is not checked in this document; verify it against the linked project before release.
+The local Supabase stack has migrations through `0028`. Linked production history was verified through `0028` on 2026-12-01; the cleanup cron and telemetry Edge Function were also verified deployed. The exact Vercel source revision remains unverified.
 
 | Migration | Main responsibility |
 |---|---|
@@ -149,7 +149,7 @@ The local Supabase database has migrations through `0028`. Do not infer hosted m
 | `npm run web` | Starts the Expo web development server. |
 | `npm run build:web` | Passed with the custom word packs UI. |
 | `npm run lint` | Passes with ESLint 10 flat config. |
-| `npm run typecheck` | Exits successfully, but the project is JavaScript and `checkJs` is disabled; this is not strict JavaScript type checking. |
+| `npm run typecheck` | Runs the standard TypeScript check plus `tsconfig.api.json`, which enables `checkJs` for the Supabase API boundary modules using generated database types. |
 | `npm run test:unit` | Game-rule/reference parity and telemetry tests. |
 | `npm run test:integration` | Runs gameplay, word-pack, full-game retry, cleanup, scoring parity, and recovery SQL checks against local Supabase. |
 | `npm run test:e2e` | Runs landing-page checks plus a single-browser mocked-backend walkthrough of all six game phases. |
@@ -161,7 +161,7 @@ Database tests must target a local Supabase stack or a dedicated staging project
 ## 10. Remaining work
 
 - Accessibility and device review remains: keyboard/screen-reader use, contrast, reduced motion and layout review, plus iOS/Android development builds and device checks.
-- Verify production migration history and deployment state before release; migrations `0027` and `0028` and the `report-client-event` function are local only and must be released separately.
+- Production migrations through `0028` and the `report-client-event` function have been deployed and verified. Verify the exact Vercel source revision; it remains unconfirmed.
 - Verify account deletion and anonymization behavior against actual foreign-key/cascade rules; add and verify native deep-link handling for password recovery before relying on the reset flow in iOS/Android builds.
 - Finish the release checklist: app icons/splash and permissions, EAS development/preview builds, privacy/terms/support, store metadata, and submission requirements.
 # Custom word packs

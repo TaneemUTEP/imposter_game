@@ -10,7 +10,10 @@ import { useExperience } from '../theme/ExperienceContext';
 import { shareRoomInvite } from '../lib/roomInvites';
 import { ActionButton } from '../components/ActionButton';
 import { reportPhaseTransition } from '../lib/telemetry';
-import { roomSnapshot, setReady, updateRoomSettings, listWordPacks, startRound, privateRound, acknowledgeRole, submitClue, submitBallot, chooseContinuation, advanceContinuation, advanceReveal, finishMatch, maintainRoom, leaveRoom, supabase } from '../lib/supabase';
+import { getCurrentUser } from '../lib/authApi';
+import { roomSnapshot, setReady, updateRoomSettings, maintainRoom, leaveRoom, subscribeToRoom } from '../lib/roomApi';
+import { startRound, privateRound, acknowledgeRole, submitClue, submitBallot, chooseContinuation, advanceContinuation, advanceReveal, finishMatch } from '../lib/roundApi';
+import { listWordPacks } from '../lib/wordPackApi';
 
 /**
  * Renders the live room from server snapshots. PostgreSQL owns membership,
@@ -73,7 +76,7 @@ export function RoomScreen({ room, onLeave }) {
         const updated = await roomSnapshot(room.id);
         setSnapshot(updated);
       }
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = await getCurrentUser();
       setMe(user?.id);
       const round = state.round;
       if (round && !state.is_waiting) {
@@ -87,15 +90,10 @@ export function RoomScreen({ room, onLeave }) {
   // maintains presence; the separate polling effect below is the offline fallback.
   useEffect(() => {
     refresh();
-    const channel = supabase.channel(`room:${room.id}`, { config: { private: true } })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'room_members', filter: `room_id=eq.${room.id}` }, refresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${room.id}` }, refresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'rounds', filter: `room_id=eq.${room.id}` }, refresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'room_waitlist', filter: `room_id=eq.${room.id}` }, refresh)
-      .subscribe();
+    const unsubscribeFromRoom = subscribeToRoom(room.id, refresh);
     const appState = AppState.addEventListener('change', next => { if (next === 'active') refresh(); });
     const heartbeat = setInterval(()=>maintainRoom(room.id).catch(()=>{}),15000);
-    return () => { clearInterval(heartbeat); appState.remove(); supabase.removeChannel(channel); };
+    return () => { clearInterval(heartbeat); appState.remove(); unsubscribeFromRoom(); };
   }, [room.id, refresh]);
 
   useEffect(() => { listWordPacks().then(setAvailablePacks).catch(() => {}); }, []);

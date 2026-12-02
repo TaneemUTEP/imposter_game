@@ -4,7 +4,8 @@ import * as Linking from 'expo-linking';
 import { ActionButton } from '../components/ActionButton';
 import { useTheme } from '../theme/ThemeContext';
 import { useExperience } from '../theme/ExperienceContext';
-import { supabase, ensureGuestSession, listWordPacks, getWordPack, saveWordPack, deleteWordPack, submitWordPack, setWordPackShare, getSharedWordPack, copySharedWordPack, reportWordPack, listWordPackModeration, moderateWordPack } from '../lib/supabase';
+import { getCurrentUser, ensureGuestSession } from '../lib/authApi';
+import { listWordPacks, getWordPack, saveWordPack, deleteWordPack, submitWordPack, setWordPackShare, getSharedWordPack, copySharedWordPack, reportWordPack, listWordPackModeration, moderateWordPack } from '../lib/wordPackApi';
 
 const blankEntry = () => ({ word: '', hint: '' });
 
@@ -29,7 +30,7 @@ export function WordPacksScreen({ onClose, initialShareToken = null, onAccount }
   const refresh = useCallback(async () => {
     try {
       await ensureGuestSession();
-      const [{ data: { user } }, listed] = await Promise.all([supabase.auth.getUser(), listWordPacks(search)]);
+      const [user, listed] = await Promise.all([getCurrentUser(), listWordPacks(search)]);
       setAccount(Boolean(user && !user.is_anonymous));
       setPacks(listed);
       if (user?.app_metadata?.role === 'word_pack_moderator') setModeration(await listWordPackModeration());

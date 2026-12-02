@@ -20,6 +20,7 @@ This guide maps the tracked repository, explains what each code area owns, and d
 ```
 
 The file list below covers all files tracked by Git. `node_modules/`, `.expo/`, `dist/`, `test-results/`, `.playwright-cli/`, and `supabase/.branches/` are generated or local working directories and are not source files.
+The generated schema declaration is kept under `src/types/` alongside the application code.
 
 ## Root files
 
@@ -27,7 +28,7 @@ The file list below covers all files tracked by Git. `node_modules/`, `.expo/`, 
 |---|---|
 | `.env.example` | Names the public Supabase URL and anon-key variables used by Expo. Copy it to ignored `.env`; never put a service-role key in the client. |
 | `.gitignore` | Excludes environment secrets, generated build output, dependency folders, and test artifacts. |
-| `App.js` | App composition and landing-page flow: load the player's local name, parse invite links, create/join rooms, and switch to room, profile, or pack screens. |
+| `App.js` | App composition and landing-page flow: load the player's local name, parse invite links, create/join rooms through `roomApi`, subscribe to auth changes through `authApi`, and switch screens. |
 | `README.md` | Quick start, Supabase setup, Vercel build, and links to the project notes. |
 | `app.json` | Expo app identity, deep-link scheme, platform IDs, orientation, and native plugin settings. |
 | `babel.config.js` | Loads the Expo Babel preset. |
@@ -36,7 +37,8 @@ The file list below covers all files tracked by Git. `node_modules/`, `.expo/`, 
 | `package.json` | Runtime/dev dependencies and scripts for lint, typecheck, unit, integration, browser, aggregate checks, and web export. |
 | `package-lock.json` | Exact npm dependency tree; update through npm rather than editing by hand. |
 | `playwright.config.js` | Starts Expo web in offline mode for browser tests and stores artifacts outside Metro's watched project tree. |
-| `tsconfig.json` | Expo TypeScript configuration; JavaScript is included, but `checkJs` is off, so typecheck is not strict JS validation. |
+| `tsconfig.json` | Base Expo TypeScript configuration. |
+| `tsconfig.api.json` | Enables `checkJs` for Supabase API boundary modules and generated database types. |
 | `vercel.json` | Static web export configuration for the `dist/` build. |
 
 ## Assets and project notes
@@ -44,10 +46,12 @@ The file list below covers all files tracked by Git. `node_modules/`, `.expo/`, 
 | File | Purpose |
 |---|---|
 | `assets/sounds/confirm.wav` | Short optional confirmation sound used by the experience preferences. |
+| `assets/animations/confetti.json` | Lottie celebration animation used on the results screen. |
 | `notes/imposter-app-plan.md` | Product requirements, game rules, scoring, architecture, milestones, and acceptance criteria. |
 | `notes/implementation-outline.md` | Detailed feature outline and current operational/testing notes. |
 | `notes/changes-made.md` | Chronological change log and current known project state. Record meaningful code, migration, and deployment changes here. |
 | `notes/codebase-guide.md` | This directory/file reference, architecture guide, migration map, and verification instructions. |
+| `notes/software-architecture-improvements_v1.md` | Architecture review plan, implementation evidence, release status, and follow-up drift review. |
 | `tasks/todo.md` | Deferred and remaining engineering tasks; keep statuses synchronized with the current implementation. |
 
 ## Reference game contract
@@ -75,16 +79,21 @@ The file list below covers all files tracked by Git. `node_modules/`, `.expo/`, 
 | `gameRules.js` | Pure CommonJS reference scorer used by unit tests; not used to persist live results. |
 | `recentRooms.js` | Validates and stores the four most recent room codes on the device. |
 | `roomInvites.js` | Creates web/native invite links, invokes platform sharing/clipboard fallback, and parses room/pack tokens. |
-| `supabase.js` | Compatibility barrel that preserves established imports while the client wrappers are split by domain. |
 | `supabaseClient.js` | Creates the shared Supabase client from public Expo environment variables. |
 | `rpc.js` | Shared RPC boundary: handles unconfigured backend state and emits sanitized operation/code/status telemetry on failures. |
 | `clientTelemetry.js` | Allowlisted RPC-failure and room-phase events; never logs request payloads, player identifiers, or raw backend messages. |
 | `telemetry.js` | Sends allowlisted client events to the Supabase Edge Function and keeps telemetry delivery failures from interrupting gameplay. |
-| `authApi.js` | Guest sessions, email registration/sign-in, and password-reset calls. |
+| `authApi.js` | Guest sessions, email registration/sign-in, password reset, and auth-state subscriptions. |
 | `roomApi.js` | Room creation/join, snapshots, settings, readiness, presence maintenance, and leave commands. |
 | `roundApi.js` | Round creation, private roles, clues, ballots, continuation, reveal, and match completion commands. |
 | `wordPackApi.js` | Word-pack browsing, editing, sharing, reports, and moderation RPCs. |
 | `profileApi.js` | Owner-checked profile RPCs, private avatar storage/signing, and account deletion RPC. |
+
+### `src/types/`
+
+| File | Purpose |
+|---|---|
+| `database.types.ts` | Generated Supabase schema types used by API-boundary checking and the typed client. |
 
 ### `src/screens/`
 
@@ -149,7 +158,7 @@ Migrations run in ascending order. Later migrations replace earlier RPC definiti
 | `0027_fix_round_word_categories.sql` | Fixes category-array matching in `start_round`, which otherwise prevented new matches from loading the selected word pool. |
 | `0028_expire_inactive_rooms.sql` | Closes rooms with no member heartbeat for one hour, aborts unfinished rounds, retains match history, and schedules the cleanup job. |
 
-The local stack in this workspace has migrations through `0028`. Production migration status must be checked against the linked project before a release; this guide does not claim a production deployment state.
+The local stack has migrations through `0028`; linked production history was verified through `0028` on 2026-12-01. The room-cleanup cron job and `report-client-event` Edge Function were also verified deployed. The exact Vercel source revision remains unverified.
 
 ## Tests and test commands
 
@@ -169,7 +178,7 @@ The local stack in this workspace has migrations through `0028`. Production migr
 | Command | What it runs |
 |---|---|
 | `npm run lint` | ESLint over the source and config files. |
-| `npm run typecheck` | TypeScript compiler check; JS `checkJs` is disabled. |
+| `npm run typecheck` | Runs the app TypeScript check and a targeted JavaScript check (`tsconfig.api.json`) for the Supabase boundary modules. |
 | `npm run test:unit` | Pure game-rule parity and sanitized-telemetry unit tests. |
 | `npm run test:integration` | pgTAP against the local Supabase database; start local Supabase first. Never point this test set at production. |
 | `npm run test:e2e` | Playwright Chromium tests; installs/uses a local Expo web server in offline mode. Install browser once with `npx playwright install chromium`. |
@@ -192,7 +201,7 @@ The UI may show shared roster/clues/progress, but role/word data remains private
 ## Known operational limits
 
 - The local database test wraps its fixtures in a transaction and rolls them back. The full-game SQL simulation exercises RPC behavior, not several simultaneous browser sessions.
-- Playwright currently smoke-tests the landing page; true four/eight-browser online multiplayer, disconnect/reconnect, and native-device play require further coverage.
+- Playwright checks the landing page and walks all room phases in one browser with a mocked backend. True four/eight-browser online multiplayer and native-device play require further coverage.
 - A scheduled database job closes rooms after one hour without a member heartbeat; active rounds are aborted and completed match rows are retained.
 - Account deletion and historical foreign-key behavior have not been fully verified. Keep deletion testing isolated and review how rooms and completed game records reference the user before changing that flow.
 - `.env`, generated exports, package installation folders, and local Supabase branch metadata are intentionally excluded from the tracked source map.

@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient';
 
-/** Create an email identity; Supabase may return without a session until email confirmation. */
 /** Register an email identity and attach its display name to Auth metadata. */
+/** @param {string} email @param {string} password @param {string} displayName */
 export async function createEmailAccount(email, password, displayName) {
   if (!supabase) throw new Error('BACKEND_NOT_CONFIGURED');
   const emailRedirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
@@ -13,8 +13,8 @@ export async function createEmailAccount(email, password, displayName) {
   return data;
 }
 
-/** Sign into an existing email account. */
 /** Authenticate an existing account with email and password. */
+/** @param {string} email @param {string} password */
 export async function signInWithEmail(email, password) {
   if (!supabase) throw new Error('BACKEND_NOT_CONFIGURED');
   const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
@@ -22,8 +22,8 @@ export async function signInWithEmail(email, password) {
   return data;
 }
 
-/** Send a Supabase password recovery email back to this web app. */
 /** Send a password-reset link back to the current web origin. */
+/** @param {string} email */
 export async function requestPasswordReset(email) {
   if (!supabase) throw new Error('BACKEND_NOT_CONFIGURED');
   const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
@@ -50,7 +50,24 @@ export async function getCurrentSession() {
   return data.session;
 }
 
+/** Read the authenticated user through the auth domain boundary. */
+export async function getCurrentUser() {
+  if (!supabase) throw new Error('BACKEND_NOT_CONFIGURED');
+  const { data, error } = await supabase.auth.getUser();
+  if (error) throw error;
+  return data.user;
+}
+
+/** Subscribe to authentication events without exposing the Supabase client. */
+/** @param {(event: string) => void} onEvent @returns {() => void} */
+export function subscribeToAuthChanges(onEvent) {
+  if (!supabase) return () => {};
+  const { data: { subscription } } = supabase.auth.onAuthStateChange(onEvent);
+  return () => subscription.unsubscribe();
+}
+
 /** Save a recovery password and return the updated user. */
+/** @param {string} password */
 export async function updateAccountPassword(password) {
   if (!supabase) throw new Error('BACKEND_NOT_CONFIGURED');
   const { data, error } = await supabase.auth.updateUser({ password });
@@ -59,6 +76,7 @@ export async function updateAccountPassword(password) {
 }
 
 /** Attach email/password credentials to the current guest identity. */
+/** @param {string} email @param {string} password */
 export async function upgradeGuestAccount(email, password) {
   if (!supabase) throw new Error('BACKEND_NOT_CONFIGURED');
   const { error } = await supabase.auth.updateUser({ email: email.trim(), password });
