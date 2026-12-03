@@ -15,9 +15,9 @@ import { useExperience } from '../theme/ExperienceContext';
  * Profile data and statistics come from Supabase; form values and upload
  * previews stay local until the corresponding save action succeeds.
  *
- * @param {{ initialName?: string, onAccountReady: (name: string) => void, onAccountDeleted: () => void, onClose: () => void }} props
+ * @param {{ initialName?: string, initialAuthMode?: 'create' | 'signin', onAccountReady: (name: string) => void, onAccountDeleted: () => void, onClose: () => void }} props
  */
-export function ProfileScreen({ initialName = '', recoveryMode = false, onRecoveryComplete, onAccountReady, onAccountDeleted, onClose }) {
+export function ProfileScreen({ initialName = '', initialAuthMode = 'create', recoveryMode = false, onRecoveryComplete, onAccountReady, onAccountDeleted, onClose }) {
   const { palette } = useTheme();
   const { width } = useWindowDimensions();
   const styles = createStyles(palette);
@@ -31,7 +31,7 @@ export function ProfileScreen({ initialName = '', recoveryMode = false, onRecove
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [authMode, setAuthMode] = useState('create');
+  const [authMode, setAuthMode] = useState(initialAuthMode);
 
   useEffect(() => { loadProfile(); }, []);
 
@@ -229,8 +229,8 @@ export function ProfileScreen({ initialName = '', recoveryMode = false, onRecove
     <ScrollView contentContainerStyle={[styles.page,{padding:width<390?16:24}]}>
       <View style={styles.header}><TouchableOpacity accessibilityRole="button" onPress={onClose}><Text style={styles.back}>← Back</Text></TouchableOpacity><Text style={styles.heading}>Your account</Text><ThemeToggle /></View>
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Play without signing up</Text>
-        <Text style={styles.help}>A guest profile is quickest. An email account lets you sign in on another device and keep your stats.</Text>
+        <Text style={styles.cardTitle}>{authMode === 'signin' ? 'Log in to your account' : 'Create or log in'}</Text>
+        <Text style={styles.help}>Play as a guest without an account, or use email to keep your profile and stats across devices.</Text>
         <View style={styles.modeRow}>
           <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: authMode === 'create' }} onPress={() => { setAuthMode('create'); setMessage(''); }} style={[styles.modeButton, authMode === 'create' && styles.modeSelected]}><Text style={[styles.modeText, authMode === 'create' && styles.modeTextSelected]}>Create account</Text></TouchableOpacity>
           <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: authMode === 'signin' }} onPress={() => { setAuthMode('signin'); setMessage(''); }} style={[styles.modeButton, authMode === 'signin' && styles.modeSelected]}><Text style={[styles.modeText, authMode === 'signin' && styles.modeTextSelected]}>Sign in</Text></TouchableOpacity>

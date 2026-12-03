@@ -8,7 +8,7 @@ import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { ExperienceProvider } from './src/theme/ExperienceContext';
 import { ThemeToggle } from './src/components/ThemeToggle';
 import { getAuthErrorMessage } from './src/lib/authErrors';
-import { subscribeToAuthChanges } from './src/lib/authApi';
+import { getCurrentSession, subscribeToAuthChanges } from './src/lib/authApi';
 import { createRoom as createOnlineRoom, joinRoom as joinOnlineRoom } from './src/lib/roomApi';
 import { RoomScreen } from './src/screens/RoomScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
@@ -39,6 +39,8 @@ function AppContent() {
   const [room, setRoom] = useState(null);
   const [busy, setBusy] = useState(false);
   const [showProfile,setShowProfile]=useState(false);
+  const [entryMode, setEntryMode] = useState('choice');
+  const [profileInitialAuthMode, setProfileInitialAuthMode] = useState('create');
   const [showWordPacks,setShowWordPacks]=useState(false);
   const [sharedPackToken,setSharedPackToken]=useState(null);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
@@ -52,6 +54,7 @@ function AppContent() {
       if (packToken) { setSharedPackToken(packToken); setShowWordPacks(true); }
       if (roomCode) {
         setCode(roomCode);
+        setEntryMode('play');
         setMessage('Invite opened. Add your name, then join the room.');
       }
     };
@@ -73,6 +76,15 @@ function AppContent() {
   useEffect(() => {
     AsyncStorage.getItem(NAME_KEY).then(savedName => {
       if (savedName) setName(savedName);
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    getCurrentSession().then(session => {
+      if (!session || session.user.is_anonymous) return;
+      setEntryMode('play');
+      const accountName = session.user.user_metadata?.display_name;
+      if (accountName) setName(current => current || accountName);
     }).catch(() => {});
   }, []);
 
@@ -102,7 +114,15 @@ function AppContent() {
   function useAccountName(accountName) {
     if (accountName) updateName(accountName);
     setShowProfile(false);
+    setEntryMode('play');
     setMessage('You’re signed in. Your name will be used when you create or join a room.');
+  }
+
+  /** Open the account form directly in the requested mode. */
+  function openProfile(authMode = 'create') {
+    setProfileInitialAuthMode(authMode);
+    setMessage('');
+    setShowProfile(true);
   }
 
   /** Create a backend room and route into its live lobby. */
@@ -132,18 +152,37 @@ function AppContent() {
     finally { setBusy(false); }
   }
 
-  if(showProfile)return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper}/><ProfileScreen initialName={name} recoveryMode={passwordRecovery} onRecoveryComplete={() => setPasswordRecovery(false)} onAccountReady={useAccountName} onAccountDeleted={clearSavedName} onClose={()=>setShowProfile(false)}/></SafeAreaView>;
-  if(showWordPacks)return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper}/><WordPacksScreen initialShareToken={sharedPackToken} onAccount={()=>setShowProfile(true)} onClose={()=>{setShowWordPacks(false);setSharedPackToken(null);}}/></SafeAreaView>;
+  if(showProfile)return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper}/><ProfileScreen initialName={name} initialAuthMode={profileInitialAuthMode} recoveryMode={passwordRecovery} onRecoveryComplete={() => setPasswordRecovery(false)} onAccountReady={useAccountName} onAccountDeleted={clearSavedName} onClose={()=>setShowProfile(false)}/></SafeAreaView>;
+  if(showWordPacks)return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper}/><WordPacksScreen initialShareToken={sharedPackToken} onAccount={()=>openProfile()} onClose={()=>{setShowWordPacks(false);setSharedPackToken(null);}}/></SafeAreaView>;
   if (room) return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper} /><RoomScreen room={room} onLeave={() => setRoom(null)} /></SafeAreaView>;
 
   return <SafeAreaView style={styles.safe}><StatusBar barStyle={mode === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={palette.paper} /><ScrollView contentContainerStyle={[styles.page,{paddingHorizontal:width<390?16:24}]}>
-    <View style={styles.topbar}><View style={styles.brandMark}><Text style={styles.brandEmoji}>🕵️</Text></View><Text style={[styles.brand,width<390&&{fontSize:10,letterSpacing:0.3}]}>WHO'S THE IMPOSTER?</Text><ThemeToggle /><TouchableOpacity accessibilityRole="button" onPress={()=>setShowWordPacks(true)} style={styles.profileButton}><Text style={styles.profileButtonText}>Word packs</Text></TouchableOpacity><TouchableOpacity accessibilityRole="button" onPress={()=>setShowProfile(true)} style={styles.profileButton}><Avatar size={30} /><Text style={styles.profileButtonText}>Account</Text></TouchableOpacity></View>
+    <View style={styles.topbar}><View style={styles.brandMark}><Text style={styles.brandEmoji}>🕵️</Text></View><Text style={[styles.brand,width<390&&{fontSize:10,letterSpacing:0.3}]}>WHO'S THE IMPOSTER?</Text><ThemeToggle /><TouchableOpacity accessibilityRole="button" onPress={()=>setShowWordPacks(true)} style={styles.profileButton}><Text style={styles.profileButtonText}>Word packs</Text></TouchableOpacity>{entryMode === 'play' ? <TouchableOpacity accessibilityRole="button" onPress={() => openProfile()} style={styles.profileButton}><Avatar size={30} /><Text style={styles.profileButtonText}>Account</Text></TouchableOpacity> : null}</View>
     <View style={styles.hero}><View style={styles.heroTag}><Text style={styles.heroTagText}>A LITTLE BLUFF GOES A LONG WAY</Text></View><Text style={[styles.title,width<390&&{fontSize:36,lineHeight:41}]}>One word.{ '\n' }One secret.{ '\n' }Who’s faking it?</Text><Text style={styles.subtitle}>Everyone gets the same secret word. Well… almost everyone.</Text>
       <View style={styles.scene}><View style={[styles.person, styles.personOne]}><Text style={styles.personFace}>😎</Text></View><View style={[styles.person, styles.personTwo]}><Text style={styles.personFace}>🤔</Text></View><View style={[styles.person, styles.personThree]}><Text style={styles.personFace}>😈</Text></View><View style={[styles.person, styles.personFour]}><Text style={styles.personFace}>🧐</Text></View><View style={styles.secretCard}><Text style={styles.secretLabel}>THE SECRET WORD</Text><Text style={styles.secretWord}>?????</Text><Text style={styles.secretHint}>One of you doesn’t know it</Text></View><View style={styles.sparkle}><Text>✦</Text></View><View style={styles.sparkleTwo}><Text>✳</Text></View></View>
     </View>
-    <View style={[styles.panel,{padding:width<390?16:22}]}><Text style={styles.panelTitle}>Ready to play?</Text><Text style={styles.panelSub}>No account needed to play as a guest. Choose the name your friends will see.</Text><TextInput accessibilityLabel="Your name" placeholder="Your name" placeholderTextColor={palette.muted} value={name} onChangeText={updateName} maxLength={24} style={styles.input} returnKeyType="next" />
-      <ActionButton label={busy ? 'Connecting…' : 'Create a room  →'} color={palette.coral} onPress={createRoom} disabled={busy} /><View style={styles.divider}><View style={styles.rule} /><Text style={styles.or}>OR JOIN A GAME</Text><View style={styles.rule} /></View><View style={styles.joinRow}><TextField accessibilityLabel="Six-character room code" placeholder="ROOM CODE" value={code} onChangeText={value => setCode(value.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 6))} autoCapitalize="characters" maxLength={6} style={[styles.input, styles.codeInput]} /><TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => joinRoom()} style={styles.joinButton}><Text style={styles.joinText}>{busy ? '…' : 'Join'}</Text></TouchableOpacity></View><TouchableOpacity accessibilityRole="button" onPress={()=>setShowProfile(true)}><Text style={styles.accountLink}>Have an account or want to save your stats? Account options</Text></TouchableOpacity>{message ? <Text accessibilityRole="alert" style={styles.message}>{message}</Text> : null}</View>
-    {recentRooms.length ? <View style={{width:'100%',maxWidth:460,alignSelf:'center',marginTop:18,padding:width<390?16:20,backgroundColor:palette.card,borderWidth:1,borderColor:palette.line,borderRadius:18}}><Text style={{color:palette.ink,fontWeight:'900',fontSize:17}}>Recent rooms</Text><Text style={styles.panelSub}>Saved on this device. Old or inactive room codes can be removed.</Text>{recentRooms.map(roomCode=><View key={roomCode} style={{minHeight:52,flexDirection:'row',alignItems:'center',borderTopWidth:1,borderColor:palette.line}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={`Rejoin room ${roomCode}`} disabled={busy} onPress={()=>joinRoom(roomCode)} style={{flex:1,minHeight:50,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:4}}><Text style={{color:palette.ink,letterSpacing:2,fontWeight:'900'}}>{roomCode}</Text><Text style={{color:palette.coral,fontSize:13,fontWeight:'900'}}>{busy?'Joining…':'Rejoin →'}</Text></TouchableOpacity><TouchableOpacity accessibilityRole="button" accessibilityLabel={`Remove room ${roomCode} from recent rooms`} disabled={busy} onPress={()=>removeRecentRoom(roomCode)} style={{minHeight:44,justifyContent:'center',paddingHorizontal:8}}><Text style={{color:palette.muted,fontSize:12,fontWeight:'700'}}>Remove</Text></TouchableOpacity></View>)}</View> : null}
+    <View style={[styles.panel,{padding:width<390?16:22}]}>
+      {entryMode === 'choice' ? <>
+        <Text style={styles.panelTitle}>Choose how to play</Text>
+        <Text style={styles.panelSub}>Play right away as a guest, or log in to keep your profile and stats across devices.</Text>
+        <ActionButton label="Play as Guest" color={palette.coral} onPress={() => { setEntryMode('play'); setMessage(''); }} />
+        <View style={{ marginTop: 10 }}><ActionButton label="Log in" color={palette.ink} secondary onPress={() => openProfile('signin')} /></View>
+        {message ? <Text accessibilityRole="alert" style={styles.message}>{message}</Text> : null}
+      </> : <>
+        <TouchableOpacity accessibilityRole="button" onPress={() => { setEntryMode('choice'); setMessage(''); }} style={{ minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' }}>
+          <Text style={{ color: palette.muted, fontWeight: '700' }}>Back to options</Text>
+        </TouchableOpacity>
+        <Text style={styles.panelTitle}>Create or join a game</Text>
+        <Text style={styles.panelSub}>Choose the name friends will see. Guest play does not need an account.</Text>
+        <TextInput accessibilityLabel="Your name" placeholder="Your name" placeholderTextColor={palette.muted} value={name} onChangeText={updateName} maxLength={24} style={styles.input} returnKeyType="next" />
+        <ActionButton label={busy ? 'Connecting...' : 'Create a room'} color={palette.coral} onPress={createRoom} disabled={busy} />
+        <View style={styles.divider}><View style={styles.rule} /><Text style={styles.or}>OR JOIN A GAME</Text><View style={styles.rule} /></View>
+        <View style={styles.joinRow}><TextField accessibilityLabel="Six-character room code" placeholder="ROOM CODE" value={code} onChangeText={value => setCode(value.replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 6))} autoCapitalize="characters" maxLength={6} style={[styles.input, styles.codeInput]} /><TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => joinRoom()} style={styles.joinButton}><Text style={styles.joinText}>{busy ? '...' : 'Join'}</Text></TouchableOpacity></View>
+        <TouchableOpacity accessibilityRole="button" onPress={() => openProfile('signin')}><Text style={styles.accountLink}>Already have an account? Log in</Text></TouchableOpacity>
+        {message ? <Text accessibilityRole="alert" style={styles.message}>{message}</Text> : null}
+      </>}
+    </View>
+    {entryMode === 'play' && recentRooms.length ? <View style={{width:'100%',maxWidth:460,alignSelf:'center',marginTop:18,padding:width<390?16:20,backgroundColor:palette.card,borderWidth:1,borderColor:palette.line,borderRadius:18}}><Text style={{color:palette.ink,fontWeight:'900',fontSize:17}}>Recent rooms</Text><Text style={styles.panelSub}>Saved on this device. Old or inactive room codes can be removed.</Text>{recentRooms.map(roomCode=><View key={roomCode} style={{minHeight:52,flexDirection:'row',alignItems:'center',borderTopWidth:1,borderColor:palette.line}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={`Rejoin room ${roomCode}`} disabled={busy} onPress={()=>joinRoom(roomCode)} style={{flex:1,minHeight:50,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:4}}><Text style={{color:palette.ink,letterSpacing:2,fontWeight:'900'}}>{roomCode}</Text><Text style={{color:palette.coral,fontSize:13,fontWeight:'900'}}>{busy?'Joining...':'Rejoin'}</Text></TouchableOpacity><TouchableOpacity accessibilityRole="button" accessibilityLabel={`Remove room ${roomCode} from recent rooms`} disabled={busy} onPress={()=>removeRecentRoom(roomCode)} style={{minHeight:44,justifyContent:'center',paddingHorizontal:8}}><Text style={{color:palette.muted,fontSize:12,fontWeight:'700'}}>Remove</Text></TouchableOpacity></View>)}</View> : null}
     <View style={styles.how}><Text style={styles.sectionTitle}>The game is simple. The bluffing isn’t.</Text><View style={styles.steps}><View style={styles.step}><View style={[styles.stepIcon, { backgroundColor: palette.yellow }]}><Text>🗝️</Text></View><Text style={styles.stepTitle}>Get your word</Text><Text style={styles.stepCopy}>Everyone sees the secret. The imposter gets a hint.</Text></View><View style={styles.step}><View style={[styles.stepIcon, { backgroundColor: palette.mint }]}><Text>💬</Text></View><Text style={styles.stepTitle}>Drop a clue</Text><Text style={styles.stepCopy}>Take turns sharing one word. Sound convincing.</Text></View><View style={styles.step}><View style={[styles.stepIcon, { backgroundColor: palette.lilac }]}><Text>🎯</Text></View><Text style={styles.stepTitle}>Find the faker</Text><Text style={styles.stepCopy}>Vote, spin the reveal, and see who fooled whom.</Text></View></View></View>
     <Text style={styles.footer}>Made for game nights and suspicious friends.</Text>
   </ScrollView></SafeAreaView>;

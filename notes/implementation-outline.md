@@ -12,6 +12,8 @@ The application uses Expo, React Native, and React Native Web. Supabase supplies
 
 ### Entry and accounts
 
+- New players choose between **Play as Guest** and **Log in**. Guest play opens the room form; log in opens the existing account screen in sign-in mode, with account creation available there. Successful login returns to room entry.
+- Existing email sessions resume at room entry. Room invites open room entry with the code prefilled, so they do not require navigating through the choice screen.
 - A player may enter a display name and create a room or join by code without first creating an email account; guest access uses Supabase anonymous authentication.
 - The display name is saved locally for convenience and is also written to the server profile when the player creates or joins.
 - Account options support email account creation and sign-in. Email sign-in includes a password-recovery email flow and a new-password screen. The profile screen supports upgrading a guest identity with email/password, signing out, and requesting account deletion.
