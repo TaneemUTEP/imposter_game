@@ -159,7 +159,7 @@ Migrations run in ascending order. Later migrations replace earlier RPC definiti
 | `0028_expire_inactive_rooms.sql` | Closes rooms with no member heartbeat for one hour, aborts unfinished rounds, retains match history, and schedules the cleanup job. |
 | `0029_unique_clues_and_reveal_majority.sql` | Enforces match-wide clue uniqueness; opens suspect voting only after a strict Reveal majority, otherwise starting another clue pass at the deadline. |
 
-Migration `0029` is applied and tested on the local Supabase stack; production history remains through `0028` until a separate production release. The room-cleanup cron job and `report-client-event` Edge Function were also verified deployed. The exact Vercel source revision remains unverified.
+Migration `0029` is applied and tested locally and recorded in production history; local and linked histories match through `0029`. The room-cleanup cron job and `report-client-event` Edge Function were also verified deployed. The exact Vercel source revision remains unverified.
 
 ## Tests and test commands
 

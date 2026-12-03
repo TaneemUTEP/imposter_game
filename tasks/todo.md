@@ -4,7 +4,7 @@ Implemented feature details and test commands are documented in [the codebase gu
 
 ## Reliability and verification
 
-- [x] Apply migration `0029_unique_clues_and_reveal_majority.sql` locally; full SQL suite passed. Apply `0029` to production as a separate release step before relying on the updated rules online.
+- [x] Apply migration `0029_unique_clues_and_reveal_majority.sql` locally and to production; local SQL suite passed and remote history was verified through `0029`.
 - [ ] Review and repair account deletion against all foreign keys, owned rooms, avatars, and historical game results using an isolated local database. Decide and document retention/anonymization behavior before production changes.
 - [x] Add SQL parity coverage for all scoring modes and recovery checks for idempotent retries, stale hosts, player departure, and fresh snapshots after missed events.
 - [x] Add a single-browser mocked-backend walkthrough for each room phase. Multi-browser game simulation is intentionally out of scope for this plan.

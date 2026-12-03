@@ -91,7 +91,7 @@ The client-side reference implementation in `src/lib/gameRules.js` exists for te
 
 ## 6. Database migration map
 
-Migration `0029` is applied and tested locally; it is pending production application. Linked production history through `0028` was verified on 2026-12-01; the cleanup cron and telemetry Edge Function were also verified deployed. The exact Vercel source revision remains unverified.
+Migration `0029` is applied and tested locally and applied to production on 2026-12-02. Linked history matches local through `0029`; the cleanup cron and telemetry Edge Function are also verified deployed. The exact Vercel source revision remains unverified.
 
 | Migration | Main responsibility |
 |---|---|
@@ -125,7 +125,7 @@ Migration `0029` is applied and tested locally; it is pending production applica
 | `0028_expire_inactive_rooms.sql` | Closes rooms with no member heartbeat for one hour and retains completed match history. |
 | `0029_unique_clues_and_reveal_majority.sql` | Enforces match-wide clue uniqueness and opens suspect voting only after a strict Reveal majority. |
 
-Local Supabase migration `0029` has been applied and its integration suite passed. Production migration status remains through `0028`; do not infer hosted migration status from local history.
+Local and production migration histories match through `0029`; the local SQL integration suite passed after applying it. Verify hosted migration status with the CLI rather than inferring it from local history.
 
 ## 7. Security and data boundaries
 
@@ -163,7 +163,7 @@ Database tests must target a local Supabase stack or a dedicated staging project
 ## 10. Remaining work
 
 - Accessibility and device review remains: keyboard/screen-reader use, contrast, reduced motion and layout review, plus iOS/Android development builds and device checks.
-- Production migrations through `0028` and the `report-client-event` function have been deployed and verified. Verify the exact Vercel source revision; it remains unconfirmed.
+- Production migrations through `0029` and the `report-client-event` function have been deployed and verified. Verify the exact Vercel source revision; it remains unconfirmed.
 - Verify account deletion and anonymization behavior against actual foreign-key/cascade rules; add and verify native deep-link handling for password recovery before relying on the reset flow in iOS/Android builds.
 - Finish the release checklist: app icons/splash and permissions, EAS development/preview builds, privacy/terms/support, store metadata, and submission requirements.
 # Custom word packs

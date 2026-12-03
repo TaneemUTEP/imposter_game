@@ -16,7 +16,7 @@ Chronological record of shipped changes. Add a dated entry here after each meani
 - Why: Enforce the requested duplicate-clue rule and make players explicitly agree to reveal before suspect voting.
 - Files/migrations: `supabase/migrations/0029_unique_clues_and_reveal_majority.sql`, `src/types/database.types.ts`, `src/screens/RoomScreen.js`, `src/screens/room/RoomPanels.js`, `tests/integration/full_game.test.sql`, `tests/e2e/room-phases.spec.js`, and implementation docs.
 - Verification: Migration `0029` applied to local Supabase. `npm run test:integration` passed (81 pgTAP assertions across 6 files); `npm run check`, `npm run test:e2e` (5 checks), and `git diff --check` passed.
-- Deployment status: Code and migration file are pushed to `main` in commit `0145115`. Migration `0029` is not applied to production, so the online game still needs that database release before the new rules take effect.
+- Deployment status: Migration `0029` was applied to production project `ihdlqwukgesmkimbvgmg`; remote history now matches local through `0029`. Code is pushed to `main` in commit `0145115`; release status was recorded in the follow-up documentation commit.
 
 ### 2026-12-02 — Repository architecture drift cleanup
 
