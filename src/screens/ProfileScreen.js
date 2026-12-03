@@ -27,6 +27,7 @@ export function ProfileScreen({ initialName = '', initialAuthMode = 'create', re
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [photo, setPhoto] = useState(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -60,6 +61,10 @@ export function ProfileScreen({ initialName = '', initialAuthMode = 'create', re
 
   /** Create an email account or sign into one, then return control to App. */
   async function submitAccount() {
+    if (authMode === 'create' && password !== confirmPassword) {
+      setMessage('Those passwords do not match. Check them and try again.');
+      return;
+    }
     setBusy(true);
     setMessage('');
     try {
@@ -70,6 +75,9 @@ export function ProfileScreen({ initialName = '', initialAuthMode = 'create', re
           onAccountReady(name.trim());
         } else {
           setAuthMode('signin');
+          setPassword('');
+          setConfirmPassword('');
+          setPasswordVisible(false);
           setMessage('Account started. Check your email for a confirmation link, then return here and sign in.');
         }
       } else {
@@ -167,10 +175,17 @@ export function ProfileScreen({ initialName = '', initialAuthMode = 'create', re
 
   /** Upgrade the current anonymous identity so its profile/stats stay attached. */
   async function saveGuestAccount() {
+    if (password !== confirmPassword) {
+      setMessage('Those passwords do not match. Check them and try again.');
+      return;
+    }
     setBusy(true);
     setMessage('');
     try {
       await upgradeGuestAccount(email, password);
+      setPassword('');
+      setConfirmPassword('');
+      setPasswordVisible(false);
       setMessage('We sent a verification email. Confirm it to secure this guest profile and keep its stats.');
     } catch (error) {
       setMessage(getAuthErrorMessage(error));
@@ -229,21 +244,36 @@ export function ProfileScreen({ initialName = '', initialAuthMode = 'create', re
     <ScrollView contentContainerStyle={[styles.page,{padding:width<390?16:24}]}>
       <View style={styles.header}><TouchableOpacity accessibilityRole="button" onPress={onClose}><Text style={styles.back}>← Back</Text></TouchableOpacity><Text style={styles.heading}>Your account</Text><ThemeToggle /></View>
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>{authMode === 'signin' ? 'Log in to your account' : 'Create or log in'}</Text>
-        <Text style={styles.help}>Play as a guest without an account, or use email to keep your profile and stats across devices.</Text>
-        <View style={styles.modeRow}>
-          <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: authMode === 'create' }} onPress={() => { setAuthMode('create'); setMessage(''); }} style={[styles.modeButton, authMode === 'create' && styles.modeSelected]}><Text style={[styles.modeText, authMode === 'create' && styles.modeTextSelected]}>Create account</Text></TouchableOpacity>
-          <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: authMode === 'signin' }} onPress={() => { setAuthMode('signin'); setMessage(''); }} style={[styles.modeButton, authMode === 'signin' && styles.modeSelected]}><Text style={[styles.modeText, authMode === 'signin' && styles.modeTextSelected]}>Sign in</Text></TouchableOpacity>
-        </View>
-        {authMode === 'create' ? <><Text style={styles.fieldLabel}>Name friends will see</Text><TextInput accessibilityLabel="Name friends will see" value={name} onChangeText={setName} maxLength={24} placeholder="Your name" placeholderTextColor={palette.muted} style={styles.input} /></> : null}
-        <Text style={styles.fieldLabel}>Email</Text><TextInput accessibilityLabel="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" autoCapitalize="none" autoComplete="email" keyboardType="email-address" style={styles.input} />
+        <Text style={styles.cardTitle}>{authMode === 'signin' ? 'Welcome back' : authMode === 'reset' ? 'Reset your password' : 'Create your account'}</Text>
+        {authMode === 'reset' ? null : <Text style={styles.help}>{authMode === 'signin'
+          ? 'Log in to continue with your saved player profile and stats.'
+          : 'Your player name and stats will be available when you log in on another device. You can also keep playing as a guest.'}</Text>}
+        {authMode !== 'reset' ? <View style={styles.modeRow}>
+          <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: authMode === 'create' }} onPress={() => { setAuthMode('create'); setMessage(''); setPassword(''); setConfirmPassword(''); setPasswordVisible(false); }} style={[styles.modeButton, authMode === 'create' && styles.modeSelected]}><Text style={[styles.modeText, authMode === 'create' && styles.modeTextSelected]}>Create account</Text></TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: authMode === 'signin' }} onPress={() => { setAuthMode('signin'); setMessage(''); setPassword(''); setConfirmPassword(''); setPasswordVisible(false); }} style={[styles.modeButton, authMode === 'signin' && styles.modeSelected]}><Text style={[styles.modeText, authMode === 'signin' && styles.modeTextSelected]}>Log in</Text></TouchableOpacity>
+        </View> : null}
+        {authMode === 'create' ? <><Text style={styles.fieldLabel}>Name friends will see</Text><TextInput accessibilityLabel="Name friends will see" value={name} onChangeText={setName} maxLength={24} placeholder="Your name" placeholderTextColor={palette.muted} autoComplete="name" returnKeyType="next" style={styles.input} /></> : null}
+        <Text style={styles.fieldLabel}>Email</Text><TextInput accessibilityLabel="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" autoCapitalize="none" autoComplete="email" keyboardType="email-address" returnKeyType="next" style={styles.input} />
         {authMode === 'reset' ? <>
           <Text style={styles.help}>Enter your account email and we’ll send a secure link to choose a new password.</Text>
-          <ActionButton label={busy ? 'Sending…' : 'Email reset link'} color={palette.coral} onPress={sendPasswordReset} disabled={busy || !email.includes('@')} />
-          <TouchableOpacity accessibilityRole="button" onPress={() => { setAuthMode('signin'); setMessage(''); }}><Text style={styles.accountLink}>Back to sign in</Text></TouchableOpacity>
+          <ActionButton label={busy ? 'Sending…' : 'Email reset link'} color={palette.coral} onPress={sendPasswordReset} disabled={busy || !email.trim().includes('@')} />
+          <TouchableOpacity accessibilityRole="button" onPress={() => { setAuthMode('signin'); setMessage(''); setPassword(''); setConfirmPassword(''); }}><Text style={styles.accountLink}>Back to log in</Text></TouchableOpacity>
         </> : <>
-          <Text style={styles.fieldLabel}>Password</Text><TextInput accessibilityLabel="Password" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry autoComplete={authMode === 'create' ? 'new-password' : 'current-password'} style={styles.input} />
-          <ActionButton label={busy ? 'Please wait…' : authMode === 'create' ? 'Create free account' : 'Sign in'} color={palette.coral} onPress={submitAccount} disabled={busy || !email.includes('@') || password.length < 8 || (authMode === 'create' && !name.trim())} />
+          <Text style={styles.fieldLabel}>Password</Text>
+          {authMode === 'create' ? <Text style={styles.help}>Use at least 8 characters.</Text> : null}
+          <View style={styles.passwordRow}>
+            <TextInput accessibilityLabel="Password" value={password} onChangeText={setPassword} placeholder={authMode === 'create' ? 'At least 8 characters' : 'Your password'} secureTextEntry={!passwordVisible} autoComplete={authMode === 'create' ? 'new-password' : 'current-password'} returnKeyType={authMode === 'create' ? 'next' : 'done'} style={[styles.input, styles.passwordInput]} />
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'} onPress={() => setPasswordVisible(value => !value)} style={styles.passwordToggle}><Text style={styles.passwordToggleText}>{passwordVisible ? 'Hide' : 'Show'}</Text></TouchableOpacity>
+          </View>
+          {authMode === 'create' ? <>
+            <Text style={styles.fieldLabel}>Confirm password</Text>
+            <View style={styles.passwordRow}>
+              <TextInput accessibilityLabel="Confirm password" value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Enter your password again" secureTextEntry={!passwordVisible} autoComplete="new-password" returnKeyType="done" style={[styles.input, styles.passwordInput]} />
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide passwords' : 'Show passwords'} onPress={() => setPasswordVisible(value => !value)} style={styles.passwordToggle}><Text style={styles.passwordToggleText}>{passwordVisible ? 'Hide' : 'Show'}</Text></TouchableOpacity>
+            </View>
+            {confirmPassword && password !== confirmPassword ? <Text style={styles.validationMessage}>Passwords do not match yet.</Text> : null}
+          </> : null}
+          <ActionButton label={busy ? 'Please wait…' : authMode === 'create' ? 'Create free account' : 'Log in'} color={palette.coral} onPress={submitAccount} disabled={busy || !email.trim().includes('@') || password.length < 8 || (authMode === 'create' && (!name.trim() || !confirmPassword))} />
           {authMode === 'signin' ? <TouchableOpacity accessibilityRole="button" onPress={() => { setAuthMode('reset'); setMessage(''); setPassword(''); }}><Text style={styles.accountLink}>Forgot your password?</Text></TouchableOpacity> : null}
         </>}
         <Text style={styles.footnote}>You can play as a guest without an email. If guest access is off for this game, use an email account or ask the host to enable guest sign-ins.</Text>
@@ -267,7 +297,7 @@ export function ProfileScreen({ initialName = '', initialAuthMode = 'create', re
       </View>
       <ExperienceSettings />
       <View style={styles.card}><Text style={styles.cardTitle}>Your stats</Text>{profile?.id ? <><Metric label="Rounds played" value={profile.rounds}/><Metric label="Imposter escapes" value={`${profile.escapes}/${profile.imposter_rounds}`}/><Metric label="Escape rate" value={profile.escape_rate===null?'Not enough games':`${Math.round(profile.escape_rate*100)}%`}/><Metric label="Correct civilian picks" value={profile.accuracy===null?'Not enough games':`${Math.round(profile.accuracy*100)}%`}/><Metric label="Players fooled" value={profile.fooled}/><Text style={styles.cardTitle}>Titles</Text>{profile.achievements?.length?profile.achievements.map((item,index)=><Text key={`${item.title}-${index}`} style={styles.titleRow}>🏅 {item.title}</Text>):<Text style={styles.help}>Finish a match to earn your first title.</Text>}</>:<Text style={styles.help}>Your stats will appear after your first scored round.</Text>}</View>
-      {isGuest ? <View style={styles.card}><Text style={styles.cardTitle}>Keep this profile on other devices</Text><Text style={styles.help}>Add an email and password to turn this guest profile into an account. We’ll email you a verification link; your game stats stay with this profile.</Text><Text style={styles.fieldLabel}>Email</Text><TextInput accessibilityLabel="Email to save guest profile" value={email} onChangeText={setEmail} placeholder="you@example.com" autoCapitalize="none" autoComplete="email" keyboardType="email-address" style={styles.input}/><Text style={styles.fieldLabel}>Password</Text><TextInput accessibilityLabel="Password to save guest profile" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry style={styles.input}/><ActionButton label="Save profile with email" color={palette.ink} onPress={saveGuestAccount} disabled={busy||!email.includes('@')||password.length<8}/></View> : <View style={styles.card}><Text style={styles.cardTitle}>Account</Text><Text style={styles.help}>Signed in as {session.user.email}</Text></View>}
+      {isGuest ? <View style={styles.card}><Text style={styles.cardTitle}>Keep this profile on other devices</Text><Text style={styles.help}>Add an email and password to turn this guest profile into an account. We’ll email you a verification link; your game stats stay with this profile.</Text><Text style={styles.fieldLabel}>Email</Text><TextInput accessibilityLabel="Email to save guest profile" value={email} onChangeText={setEmail} placeholder="you@example.com" autoCapitalize="none" autoComplete="email" keyboardType="email-address" style={styles.input}/><Text style={styles.fieldLabel}>Password</Text><View style={styles.passwordRow}><TextInput accessibilityLabel="Password to save guest profile" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry={!passwordVisible} style={[styles.input, styles.passwordInput]}/><TouchableOpacity accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'} onPress={() => setPasswordVisible(value => !value)} style={styles.passwordToggle}><Text style={styles.passwordToggleText}>{passwordVisible ? 'Hide' : 'Show'}</Text></TouchableOpacity></View><Text style={styles.fieldLabel}>Confirm password</Text><View style={styles.passwordRow}><TextInput accessibilityLabel="Confirm password to save guest profile" value={confirmPassword} onChangeText={setConfirmPassword} placeholder="Enter your password again" secureTextEntry={!passwordVisible} autoComplete="new-password" style={[styles.input, styles.passwordInput]}/><TouchableOpacity accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide passwords' : 'Show passwords'} onPress={() => setPasswordVisible(value => !value)} style={styles.passwordToggle}><Text style={styles.passwordToggleText}>{passwordVisible ? 'Hide' : 'Show'}</Text></TouchableOpacity></View>{confirmPassword && password !== confirmPassword ? <Text style={styles.validationMessage}>Passwords do not match yet.</Text> : null}<ActionButton label="Save profile with email" color={palette.ink} onPress={saveGuestAccount} disabled={busy||!email.trim().includes('@')||password.length<8||!confirmPassword}/></View> : <View style={styles.card}><Text style={styles.cardTitle}>Account</Text><Text style={styles.help}>Signed in as {session.user.email}</Text></View>}
       <View style={styles.card}><TouchableOpacity accessibilityRole="button" onPress={signOut} style={styles.signOut}><Text style={styles.signOutText}>Sign out</Text></TouchableOpacity><TouchableOpacity accessibilityRole="button" onPress={deleteAccount} style={styles.signOut}><Text style={styles.deleteText}>Delete account</Text></TouchableOpacity></View>
     </ScrollView>
   );
@@ -317,6 +347,11 @@ function createStyles(palette) {
     photo: { width: 88, height: 88, borderRadius: 44, backgroundColor: palette.yellow, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
     image: { width: 88, height: 88 }, photoEmoji: { fontSize: 38 },
     input: { minHeight: 48, borderWidth: 1, borderColor: palette.line, borderRadius: 10, paddingHorizontal: 12, marginVertical: 6, color: palette.ink, backgroundColor: palette.input },
+    passwordRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    passwordInput: { flex: 1, marginVertical: 6, marginBottom: 6 },
+    passwordToggle: { minWidth: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+    passwordToggleText: { color: palette.coral, fontWeight: '800' },
+    validationMessage: { color: palette.errorText, fontSize: 12, lineHeight: 18, marginTop: 2, marginBottom: 8 },
     fieldLabel: { color: palette.ink, fontSize: 12, fontWeight: '800', marginTop: 8 },
     modeRow: { flexDirection: 'row', backgroundColor: palette.paper, borderRadius: 12, padding: 4, marginVertical: 10 },
     modeButton: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 42, borderRadius: 9 },

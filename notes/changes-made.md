@@ -34,6 +34,14 @@ Chronological record of shipped changes. Add a dated entry here after each meani
 - Verification: Not run in this change.
 - Deployment status: Local changes only; not pushed.
 
+### 2026-12-02 — Account setup polish
+
+- Changed: Made create-account and log-in copy distinct, added a password confirmation field and live mismatch feedback, added accessible show/hide controls, and set appropriate mobile autofill and keyboard hints. Guest-profile upgrades now also confirm the password and clear credentials after the verification email is sent. Reset-password mode has a focused heading and hides account-mode tabs.
+- Why: Reduce signup mistakes and clarify the difference between creating, accessing, and recovering an account while preserving guest stats when upgrading.
+- Files: `src/screens/ProfileScreen.js` and this log.
+- Verification: Not run in this change.
+- Deployment status: Local changes only; not pushed.
+
 ### 2026-12-02 — Repository architecture drift cleanup
 
 - Changed: Routed the app's auth event subscription and room commands through `authApi` and `roomApi`; migrated both screens to domain API imports; removed the unused `supabase.js` compatibility barrel and unused `expo-status-bar` declaration; deleted the unreachable pre-room-screen notice; ignored Playwright CLI snapshots and Supabase branch metadata. The direct `@lottiefiles/dotlottie-react` declaration was restored after Vercel's clean install showed its optional-peer install was insufficient for web bundling.
