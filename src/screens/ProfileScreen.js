@@ -242,7 +242,7 @@ export function ProfileScreen({ initialName = '', initialAuthMode = 'create', re
 
   if (!session) return (
     <ScrollView contentContainerStyle={[styles.page,{padding:width<390?16:24}]}>
-      <View style={styles.header}><TouchableOpacity accessibilityRole="button" onPress={onClose}><Text style={styles.back}>← Back</Text></TouchableOpacity><Text style={styles.heading}>Your account</Text><ThemeToggle /></View>
+      <View style={styles.header}><TouchableOpacity accessibilityRole="button" onPress={onClose}><Text style={styles.back}>← Back</Text></TouchableOpacity><Text style={styles.heading}>{authMode === 'signin' ? 'Log in' : authMode === 'reset' ? 'Reset password' : 'Create account'}</Text><ThemeToggle /></View>
       <View style={styles.card}>
         <Text style={styles.cardTitle}>{authMode === 'signin' ? 'Welcome back' : authMode === 'reset' ? 'Reset your password' : 'Create your account'}</Text>
         {authMode === 'reset' ? null : <Text style={styles.help}>{authMode === 'signin'
@@ -278,7 +278,6 @@ export function ProfileScreen({ initialName = '', initialAuthMode = 'create', re
         </>}
         <Text style={styles.footnote}>You can play as a guest without an email. If guest access is off for this game, use an email account or ask the host to enable guest sign-ins.</Text>
       </View>
-      <ExperienceSettings />
       {message ? <Text accessibilityRole="alert" style={styles.message}>{message}</Text> : null}
     </ScrollView>
   );

@@ -164,6 +164,14 @@ Chronological record of shipped changes. Add a dated entry here after each meani
 - Verification: `npm run check` passes (lint, typecheck, eight unit tests, and web export). Browser interaction was not manually inspected: the available CUA browser host was unavailable and local port 8081 belongs to an unrelated Python process.
 - Deployment: local changes only; a new native build is required for the `imposter` URL scheme and native audio/haptic modules to be included.
 
+### 2026-12-02 ? Account and game UI polish
+
+- Changed: Removed sound, haptic, and reduced-motion settings from the signed-out account form while keeping them in the signed-in profile. The account heading now reflects Create account, Log in, or Reset password. Added a compact game phase roadmap and improved word-pack cards and empty/search states.
+- Why: Keep signup focused on account setup and help players understand the active round and word-pack library at a glance.
+- Files: `src/screens/ProfileScreen.js`, `src/screens/RoomScreen.js`, `src/screens/WordPacksScreen.js`.
+- Verification: Not run.
+- Deployment: Local changes only; not pushed or deployed.
+
 ## Ongoing entry template
 
 ### 2026-11-19 — Custom word packs
