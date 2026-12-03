@@ -5,9 +5,9 @@ Chronological record of shipped changes. Add a dated entry here after each meani
 ## Current working snapshot — 2026-12-02
 
 - Git branch: `main`
-- Production migrations through `0028` and the `report-client-event` Edge Function have been deployed and verified. The exact Vercel source revision remains unverified.
+- Production migrations through `0029` and the `report-client-event` Edge Function have been deployed and verified. The exact Vercel source revision remains unverified.
 - The 2026-12-02 architecture cleanup adds generated Supabase types and targeted API-boundary type checking, routes app auth and room operations through domain APIs, removes the unused compatibility barrel and `expo-status-bar`, restores the required direct web Lottie dependency, removes unreachable UI, and refreshes generated-file ignores and architecture docs.
-- Latest client check: lint, both TypeScript checks, 14 unit tests, web export, and 5 Playwright checks passed. SQL integration was blocked because Docker/Postgres at `127.0.0.1:54322` was unavailable.
+- Latest client check: lint, both TypeScript checks, 14 unit tests, web export, and 5 Playwright checks passed. The six-file local SQL integration suite passed with 81 assertions.
 - Use `npm run test:all` for all available local checks. It requires local Supabase and the Playwright Chromium browser.
 
 ### 2026-12-02 — Match-wide clue uniqueness and reveal majority gate
@@ -17,6 +17,14 @@ Chronological record of shipped changes. Add a dated entry here after each meani
 - Files/migrations: `supabase/migrations/0029_unique_clues_and_reveal_majority.sql`, `src/types/database.types.ts`, `src/screens/RoomScreen.js`, `src/screens/room/RoomPanels.js`, `tests/integration/full_game.test.sql`, `tests/e2e/room-phases.spec.js`, and implementation docs.
 - Verification: Migration `0029` applied to local Supabase. `npm run test:integration` passed (81 pgTAP assertions across 6 files); `npm run check`, `npm run test:e2e` (5 checks), and `git diff --check` passed.
 - Deployment status: Migration `0029` was applied to production project `ihdlqwukgesmkimbvgmg`; remote history now matches local through `0029`. Code is pushed to `main` in commit `0145115`; release status was recorded in the follow-up documentation commit.
+
+### 2026-12-02 — Recent room cleanup and join guidance
+
+- Changed: Recent room codes are labeled as device-local, can be removed individually, and are automatically removed from the list when rejoining reports that the room no longer exists. `ROOM_NOT_FOUND` now explains that the room may have expired and suggests checking the host's code or creating a new room.
+- Why: Local rejoin history can outlive the server room, leaving stale codes and an opaque error.
+- Files: `App.js`, `src/lib/recentRooms.js`, and this log.
+- Verification: Not run in this change.
+- Deployment status: Local changes only; not pushed.
 
 ### 2026-12-02 — Repository architecture drift cleanup
 

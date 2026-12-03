@@ -26,3 +26,15 @@ export async function rememberRoom(code) {
   }
   return rooms;
 }
+
+/** Remove a stale or unwanted room code from this device's rejoin list. */
+export async function forgetRoom(code) {
+  const normalized = String(code || '').trim().toUpperCase();
+  const rooms = (await getRecentRooms()).filter(item => item !== normalized);
+  try {
+    await AsyncStorage.setItem(RECENT_ROOMS_KEY, JSON.stringify(rooms));
+  } catch {
+    // The caller can still hide the row for this session if storage is unavailable.
+  }
+  return rooms;
+}
