@@ -1,5 +1,5 @@
 import React from "react";
-import { Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import LottieView from "lottie-react-native";
@@ -149,7 +149,7 @@ export function LobbyPanel(props) {
                 </TouchableOpacity>
               ))}
           </View>
-          <Text style={styles.settingLabel}>BUILT-IN CATEGORIES</Text>
+          <Text style={styles.settingLabel}>WORD PACK</Text>
           <View style={styles.actions}>
             {[
               "Food",
@@ -338,13 +338,15 @@ export function RoundPanel(props) {
       {round.phase === "roles" ? <RolePhase {...props} /> : null}
       {round.clues?.length ? (
         <View style={styles.clueList}>
-          <Text style={styles.eyebrow}>CLUES SO FAR</Text>
+          <Text style={styles.eyebrow}>CLUES SO FAR · {round.clues.length}</Text>
+          <ScrollView style={styles.clueHistory} nestedScrollEnabled accessibilityLabel={`Clue history, ${round.clues.length} clues`}>
           {round.clues.map((item, index) => (
             <Text key={`${item.pass}-${index}`} style={styles.clueLine}>
               Pass {item.pass} · {item.player_name}:{" "}
               <Text style={styles.clueWord}>{item.text}</Text>
             </Text>
           ))}
+          </ScrollView>
         </View>
       ) : null}
       {round.phase === "clues" ? <CluePhase {...props} /> : null}
@@ -420,17 +422,21 @@ export function RolePhase(props) {
   const { secret, round, styles, palette, acknowledgeRole, act, busy } = props;
   return (
     <>
-      <Text style={styles.heading}>Your secret card</Text>
-      <Text style={styles.secret}>
+      <Text style={styles.heading}>Your role is ready</Text>
+      <Text style={styles.roleInstruction}>Look at your card privately. Keep it hidden from the other players.</Text>
+      <View style={styles.roleCard}>
+        <Text style={[styles.secret, secret?.is_imposter && styles.imposterSecret]}>
         {secret?.is_imposter ? "IMPOSTER" : secret?.word || "Loading…"}
       </Text>
+        {secret?.is_imposter ? <Text style={styles.roleHint}>Your hint: {secret.hint}</Text> : null}
+      </View>
       <Text style={styles.sub}>
         {secret?.is_imposter
-          ? `Hint: ${secret.hint}`
-          : "Keep your word secret. Give one related word when it is your turn."}
+          ? "Blend in. Give a clue that fits what you think the secret word might be."
+          : "Remember your word. When it’s your turn, give one related clue without saying it."}
       </Text>
       <ActionButton
-        label="I’ve seen my role"
+        label="Got it — keep my role secret"
         color={palette.coral}
         onPress={() =>
           act(async () => {
@@ -459,12 +465,12 @@ export function CluePhase(props) {
   } = props;
   return (
     <>
-      <Text style={styles.heading}>Clue pass</Text>
+      <Text style={styles.heading}>Give your clue</Text>
       <Text style={styles.sub}>
-        One unused word per player, in order. Clues cannot repeat anywhere in this game.
+        One word only. Give a clue that connects to your word without saying it. Previously used clues are off limits.
       </Text>
       <View style={styles.turnNotice}>
-        <Text style={styles.turnLabel}>UP NEXT</Text>
+        <Text style={styles.turnLabel}>{activeCluePlayer?.id === me ? "YOUR TURN" : "WAITING FOR"}</Text>
         <Text style={styles.turnName}>
           {activeCluePlayer?.name || "Waiting for players"}
         </Text>
@@ -519,6 +525,8 @@ export function VotingPhase(props) {
         {snapshot.imposter_count === 1 ? "" : "s"}. Votes submitted:{" "}
         {round.submitted_votes}/{members.length}
       </Text>
+      <View accessibilityRole="progressbar" accessibilityLabel="Votes submitted" accessibilityValue={{ min: 0, max: members.length, now: round.submitted_votes }} style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.min(100, (round.submitted_votes / Math.max(1, members.length)) * 100)}%`, backgroundColor: palette.mint }]} /></View>
+      <Text style={styles.progressCopy}>{round.submitted_votes} of {members.length} players voted</Text>
       {members
         .filter((member) => member.id !== me)
         .map((member) => (
@@ -569,16 +577,14 @@ export function ContinuationPhase(props) {
     props;
   return (
     <>
-      <Text style={styles.heading}>Ready to reveal the imposters?</Text>
-      <Text style={styles.sub}>
-        {round.submitted_continuations}/{members.length} choices in. Choose
-        Reveal by the end of the 15-second timer. Suspect voting opens only if
-        more than half the players choose Reveal; otherwise, another clue pass begins.
-      </Text>
+      <Text style={styles.heading}>Keep guessing or reveal?</Text>
+      <Text style={styles.sub}>A majority must choose Reveal before suspect voting opens. Otherwise, the group gets another clue pass.</Text>
+      <View accessibilityRole="progressbar" accessibilityLabel="Continuation choices submitted" accessibilityValue={{ min: 0, max: members.length, now: round.submitted_continuations }} style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.min(100, (round.submitted_continuations / Math.max(1, members.length)) * 100)}%`, backgroundColor: palette.coral }]} /></View>
+      <Text style={styles.progressCopy}>{round.submitted_continuations} of {members.length} players chose</Text>
       <View style={styles.actions}>
         <ActionButton
           label={
-            round.my_continuation === "more" ? "✓ More clues" : "More clues"
+            round.my_continuation === "more" ? "✓ Guess Again?" : "Guess Again?"
           }
           color={palette.mint}
           onPress={() =>
@@ -605,7 +611,7 @@ export function RevealPhase(props) {
     props;
   return (
     <>
-      <Text style={styles.heading}>🎡 The reveal</Text>
+      <View style={styles.revealHeader}><Text style={styles.revealEyebrow}>VOTES ARE LOCKED</Text><Text style={styles.revealTitle}>Who was bluffing?</Text><Text style={styles.sub}>The wheel is deciding the result…</Text></View>
       {settings.reduceMotion ? (
         <Text accessibilityLiveRegion="polite" style={styles.wait}>
           Revealing imposters…
@@ -621,14 +627,8 @@ export function RevealPhase(props) {
           </Text>
         </Animated.View>
       )}
-      <Text style={styles.sub}>
-        The votes are locked. The wheel is slowing down…
-      </Text>
       {(round.revealed_imposters || []).map((id, index) => (
-        <Text key={id} style={styles.resultScore}>
-          Imposter {index + 1}:{" "}
-          {members.find((player) => player.id === id)?.name}
-        </Text>
+        <View key={id} style={styles.revealPlayer}><Text style={styles.revealPlayerLabel}>IMPOSTER {index + 1}</Text><Text style={styles.revealPlayerName}>{members.find((player) => player.id === id)?.name}</Text></View>
       ))}
     </>
   );
@@ -643,7 +643,8 @@ export function ResultsPhase(props) {
         colors={[palette.highlight, palette.card]}
         style={styles.resultHero}
       >
-        <Text style={styles.heading}>Round results</Text>
+        <Text style={styles.resultEyebrow}>ROUND {round.round_number} COMPLETE</Text>
+        <Text style={styles.resultHeading}>The truth is out</Text>
         {!settings.reduceMotion ? (
           <LottieView
             source={require("../../../assets/animations/confetti.json")}
@@ -654,36 +655,17 @@ export function ResultsPhase(props) {
           />
         ) : null}
       </LinearGradient>
-      <Text style={styles.sub}>
-        The secret word was <Text style={styles.clueWord}>{round.word}</Text>.
-        Hint: {round.hint}
-      </Text>
+      <View style={styles.wordReveal}><Text style={styles.wordRevealLabel}>THE SECRET WORD</Text><Text style={styles.wordRevealWord}>{round.word}</Text><Text style={styles.sub}>Imposter hint: {round.hint}</Text></View>
+      <Text style={styles.resultsSection}>HOW EVERYONE DID</Text>
+      <View style={styles.resultsBoard}>
       {round.results?.map((result) => (
-        <View key={result.player_id} style={styles.resultLine}>
-          <Text style={styles.memberName}>
-            {result.name}
-            {result.is_imposter ? " · IMPOSTER" : ""}
-          </Text>
-          <Text style={styles.resultScore}>
-            {result.points} pts · Match total {result.match_points ?? "—"}
-          </Text>
-          {result.is_imposter ? (
-            <Text style={styles.ready}>
-              {result.caught
-                ? `Caught · ${result.hits} civilian votes`
-                : `Escaped · fooled ${result.fooled} civilians`}
-            </Text>
-          ) : (
-            <Text style={styles.ready}>
-              Correct picks: {result.correct_picks}
-            </Text>
-          )}
-          <Text style={styles.ready}>
-            Voted for:{" "}
-            {result.votes?.map((vote) => vote.name).join(", ") || "—"}
-          </Text>
+        <View key={result.player_id} style={[styles.resultLine, result.is_imposter && styles.imposterResult]}>
+          <View style={styles.resultTop}><Text style={styles.memberName}>{result.name}{result.is_imposter ? " · IMPOSTER" : ""}</Text><Text style={styles.resultScore}>+{result.points}</Text></View>
+          <Text style={styles.ready}>{result.is_imposter ? (result.caught ? `Caught by ${result.hits} vote${result.hits === 1 ? "" : "s"}` : `Fooled ${result.fooled} player${result.fooled === 1 ? "" : "s"}`) : `Correct picks: ${result.correct_picks}`}</Text>
+          <Text style={styles.ready}>Match total: {result.match_points ?? "—"} · Voted for: {result.votes?.map((vote) => vote.name).join(", ") || "—"}</Text>
         </View>
       ))}
+      </View>
     </>
   );
 }

@@ -172,6 +172,14 @@ Chronological record of shipped changes. Add a dated entry here after each meani
 - Verification: Not run.
 - Deployment: Local changes only; not pushed or deployed.
 
+### 2026-12-03 ? Round-flow UI polish
+
+- Changed: Clarified role and clue instructions, made the full clue history scrollable with a compact four-row viewport, added active-turn and vote/continuation progress feedback, refined roulette/reveal and round score presentation, and retained the lobby label ?Word Pack?. Updated Playwright tests for the current guest-entry flow and phase copy.
+- Why: Help players understand their role, turn, and next decision while making reveal and results easier to scan.
+- Files: `src/screens/RoomScreen.js`, `src/screens/room/RoomPanels.js`, `tests/e2e/landing.spec.js`, `tests/e2e/room-phases.spec.js`.
+- Verification: `npx playwright test --workers=1` passed (5 tests); ESLint on changed source and E2E files passed.
+- Deployment: Local changes only; not pushed or deployed.
+
 ## Ongoing entry template
 
 ### 2026-11-19 — Custom word packs

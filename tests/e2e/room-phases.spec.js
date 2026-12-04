@@ -82,7 +82,7 @@ test('renders all room phases and refreshes the authoritative snapshot after app
           starting_user: userId,
           reveal_at: null,
           deadline_at: new Date(Date.now() + 60_000).toISOString(),
-          clues: [],
+          clues: Array.from({ length: 8 }, (_, index) => ({ pass: Math.floor(index / 4) + 1, player_name: members[index % members.length].name, text: `clue${index + 1}` })),
           submitted_votes: 0,
           submitted_voters: [],
           submitted_continuations: 0,
@@ -111,15 +111,24 @@ test('renders all room phases and refreshes the authoritative snapshot after app
   });
 
   await page.goto('/');
+  await page.getByRole('button', { name: 'Play as Guest' }).click();
   await page.getByRole('textbox', { name: 'Your name' }).fill('Tanisha');
   await page.getByRole('button', { name: /Create a room/ }).click();
 
   const refreshButton = page.getByRole('button', { name: 'Refresh game state' });
-  await expect(page.getByText('Your secret card')).toBeVisible();
+  await expect(page.getByText('Your role is ready')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Got it/ })).toBeVisible();
+  const clueHistory = page.getByLabel(/Clue history/);
+  await expect(clueHistory.getByText('clue8')).toBeVisible();
+  const clueScroll = await clueHistory.evaluate((element) => ({ client: element.clientHeight, total: element.scrollHeight }));
+  expect(clueScroll.total).toBeGreaterThan(clueScroll.client);
+  await clueHistory.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  expect(await clueHistory.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 
   phase = 'clues';
   await refreshButton.click();
-  await expect(page.getByText('Clue pass', { exact: true })).toBeVisible();
+  await expect(page.getByText('Give your clue', { exact: true })).toBeVisible();
+  await expect(page.getByText('YOUR TURN', { exact: true })).toBeVisible();
 
   const snapshotsBeforeResume = snapshotCalls;
   await page.evaluate(() => {
@@ -131,17 +140,21 @@ test('renders all room phases and refreshes the authoritative snapshot after app
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await expect(page.getByText('Ready to reveal the imposters?', { exact: true })).toBeVisible();
+  await expect(page.getByText('Keep guessing or reveal?', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Guess Again?' })).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: 'Continuation choices submitted' })).toBeVisible();
   await expect.poll(() => snapshotCalls).toBeGreaterThan(snapshotsBeforeResume);
 
   for (const [nextPhase, heading] of [
     ['voting', 'Who are the imposters?'],
-    ['reveal', /The reveal/],
-    ['results', 'Round results'],
+    ['reveal', 'Who was bluffing?'],
+    ['results', 'The truth is out'],
   ]) {
     phase = nextPhase;
     await refreshButton.click();
     await expect(page.getByText(heading, { exact: typeof heading === 'string' })).toBeVisible();
+    if (nextPhase === 'voting') await expect(page.getByRole('progressbar', { name: 'Votes submitted' })).toBeVisible();
+    if (nextPhase === 'results') { await expect(page.getByText('THE SECRET WORD')).toBeVisible(); await expect(page.getByText('HOW EVERYONE DID')).toBeVisible(); }
   }
 
   failNextSnapshot = true;
