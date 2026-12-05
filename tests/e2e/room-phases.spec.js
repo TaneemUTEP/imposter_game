@@ -1,4 +1,7 @@
 const { test, expect } = require('@playwright/test');
+const os = require('node:os');
+const path = require('node:path');
+const fs = require('node:fs');
 
 const userId = '00000000-0000-4000-8000-000000000901';
 const roundId = '00000000-0000-4000-8000-000000000902';
@@ -25,6 +28,24 @@ test('renders all room phases and refreshes the authoritative snapshot after app
   let snapshotCalls = 0;
   let failNextSnapshot = false;
   const telemetryEvents = [];
+  const screenshotDir = path.join(os.tmpdir(), 'imposter-responsive');
+  fs.mkdirSync(screenshotDir, { recursive: true });
+  const responsiveViewports = [
+    { width: 320, height: 568 }, { width: 360, height: 780 },
+    { width: 390, height: 844 }, { width: 430, height: 932 },
+    { width: 568, height: 320 }, { width: 844, height: 390 },
+    { width: 768, height: 1024 }, { width: 820, height: 1180 },
+    { width: 834, height: 1194 }, { width: 1024, height: 768 },
+    { width: 1180, height: 820 },
+  ];
+  async function checkResponsiveLayout(phaseName) {
+    for (const viewport of responsiveViewports) {
+      await page.setViewportSize(viewport);
+      const dimensions = await page.evaluate(() => ({ viewport: innerWidth, content: document.documentElement.scrollWidth }));
+      expect(dimensions.content, `${phaseName} horizontal overflow at ${viewport.width}x${viewport.height}`).toBeLessThanOrEqual(dimensions.viewport + 1);
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
   const members = [
     { id: userId, name: 'Tanisha', seat: 1, ready: true },
     { id: '00000000-0000-4000-8000-000000000911', name: 'Player Two', seat: 2, ready: true },
@@ -120,15 +141,21 @@ test('renders all room phases and refreshes the authoritative snapshot after app
   await expect(page.getByRole('button', { name: /Got it/ })).toBeVisible();
   const clueHistory = page.getByLabel(/Clue history/);
   await expect(clueHistory.getByText('clue8')).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.screenshot({ path: path.join(screenshotDir, 'role-phone-small.png'), fullPage: true });
   const clueScroll = await clueHistory.evaluate((element) => ({ client: element.clientHeight, total: element.scrollHeight }));
   expect(clueScroll.total).toBeGreaterThan(clueScroll.client);
   await clueHistory.evaluate((element) => { element.scrollTop = element.scrollHeight; });
   expect(await clueHistory.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await checkResponsiveLayout('role');
 
   phase = 'clues';
   await refreshButton.click();
   await expect(page.getByText('Give your clue', { exact: true })).toBeVisible();
   await expect(page.getByText('YOUR TURN', { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.screenshot({ path: path.join(screenshotDir, 'clues-ipad-portrait.png'), fullPage: true });
+  await checkResponsiveLayout('clues');
 
   const snapshotsBeforeResume = snapshotCalls;
   await page.evaluate(() => {
@@ -143,6 +170,7 @@ test('renders all room phases and refreshes the authoritative snapshot after app
   await expect(page.getByText('Keep guessing or reveal?', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Guess Again?' })).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Continuation choices submitted' })).toBeVisible();
+  await checkResponsiveLayout('continue vote');
   await expect.poll(() => snapshotCalls).toBeGreaterThan(snapshotsBeforeResume);
 
   for (const [nextPhase, heading] of [
@@ -155,6 +183,21 @@ test('renders all room phases and refreshes the authoritative snapshot after app
     await expect(page.getByText(heading, { exact: typeof heading === 'string' })).toBeVisible();
     if (nextPhase === 'voting') await expect(page.getByRole('progressbar', { name: 'Votes submitted' })).toBeVisible();
     if (nextPhase === 'results') { await expect(page.getByText('THE SECRET WORD')).toBeVisible(); await expect(page.getByText('HOW EVERYONE DID')).toBeVisible(); }
+    if (nextPhase === 'voting') {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({ path: path.join(screenshotDir, 'voting-phone.png'), fullPage: true });
+    }
+    if (nextPhase === 'reveal') {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await page.screenshot({ path: path.join(screenshotDir, 'reveal-ipad-landscape.png'), fullPage: true });
+    }
+    if (nextPhase === 'results') {
+      await page.setViewportSize({ width: 820, height: 1180 });
+      const resultHeroHeight = await page.getByText('The truth is out').evaluate((element) => element.parentElement.getBoundingClientRect().height);
+      expect(resultHeroHeight, 'the confetti animation must not stretch the results header').toBeLessThanOrEqual(120);
+      await page.screenshot({ path: path.join(screenshotDir, 'results-ipad-portrait.png'), fullPage: true });
+    }
+    await checkResponsiveLayout(nextPhase);
   }
 
   failNextSnapshot = true;

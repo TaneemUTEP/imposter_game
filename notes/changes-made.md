@@ -188,6 +188,14 @@ Chronological record of shipped changes. Add a dated entry here after each meani
 - Verification: `npm run lint` and `npm run build:web` passed. No database migration was applied to production.
 - Deployment: Local changes only; not pushed or deployed.
 
+### 2026-12-05 - Compact phone landing layout
+
+- Changed: On screens narrower than 600px, the landing page hides the decorative word-card scene, uses a shorter headline and supporting line, and tightens the header and create/join panel spacing. Added a Playwright assertion that the form is positioned higher on mobile.
+- Why: Put the guest play and room entry actions closer to the top of the phone screen and reduce scrolling.
+- Files: `App.js`, `tests/e2e/landing.spec.js`.
+- Verification: ESLint passed; `npx playwright test --workers=1` passed all 5 tests.
+- Deployment: Local changes only; not pushed or deployed.
+
 ## Ongoing entry template
 
 ### 2026-11-19 — Custom word packs
@@ -217,3 +225,11 @@ Copy this section when recording the next change:
 - Verification:
 - Deployment or migration status:
 ```
+
+### 2026-12-05 - Phone and iPad responsive review
+
+- Changed: Added responsive browser coverage for landing, account, word-pack, lobby, and every gameplay phase at small/large phone portrait and landscape sizes plus standard and large iPad portrait/landscape sizes. Captured screenshots for key screens. Replaced the browser Lottie result confetti (which stretched the result hero to 366px) with a compact decorative burst; native builds retain the Lottie animation. Added a regression assertion for the results hero height.
+- Why: Verify the complete game UI across device classes and keep the results screen compact when the web animation runtime lays out differently.
+- Files: `src/screens/RoomScreen.js`, `src/screens/room/RoomPanels.js`, `tests/e2e/responsive-layout.spec.js`, `tests/e2e/room-phases.spec.js`.
+- Verification: `npx playwright test --workers=1` passed all 7 tests. The responsive matrix covers 11 sizes; the active gameplay phase test checks all 11 phone/tablet/iPad breakpoints. Targeted ESLint, `npm run build:web`, and `git diff --check` passed. Representative screenshots were visually inspected. No native simulator/device builds were run.
+- Deployment: Local changes only; not pushed or deployed.

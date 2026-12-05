@@ -24,6 +24,9 @@ test('keeps room entry usable on a narrow mobile viewport', async ({ page }) => 
   await expect(page.getByRole('textbox', { name: 'Your name' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Six-character room code' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Join' })).toBeVisible();
+  await expect(page.getByText('THE SECRET WORD')).toHaveCount(0);
+  const entryPanel = await page.getByText('Create or join a game').boundingBox();
+  expect(entryPanel.y).toBeLessThan(420);
 });
 
 test('theme control exposes its updated accessible name after switching', async ({ page }) => {

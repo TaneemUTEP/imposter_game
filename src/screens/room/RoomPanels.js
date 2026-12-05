@@ -1,5 +1,5 @@
 import React from "react";
-import { ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import LottieView from "lottie-react-native";
@@ -645,7 +645,9 @@ export function ResultsPhase(props) {
       >
         <Text style={styles.resultEyebrow}>ROUND {round.round_number} COMPLETE</Text>
         <Text style={styles.resultHeading}>The truth is out</Text>
-        {!settings.reduceMotion ? (
+        {!settings.reduceMotion && Platform.OS === "web" ? (
+          <Text style={styles.confettiEmoji} accessibilityElementsHidden>✦</Text>
+        ) : !settings.reduceMotion ? (
           <LottieView
             source={require("../../../assets/animations/confetti.json")}
             autoPlay
