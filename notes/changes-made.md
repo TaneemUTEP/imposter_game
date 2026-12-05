@@ -180,6 +180,14 @@ Chronological record of shipped changes. Add a dated entry here after each meani
 - Verification: `npx playwright test --workers=1` passed (5 tests); ESLint on changed source and E2E files passed.
 - Deployment: Local changes only; not pushed or deployed.
 
+### 2026-12-05 ? Default word pack and room QR invites
+
+- Changed: New rooms default to the Food word pack through migration 0030. Added a room invite sheet with a browser join link, copy and share actions, and a scannable QR code.
+- Why: Let groups start quickly with a ready-to-play pack and join the same room by link or camera scan.
+- Files/migrations: `src/screens/RoomScreen.js`, `src/lib/roomInvites.js` (existing URL builder reused), `supabase/migrations/0030_default_single_word_pack.sql`, `package.json`, `package-lock.json`.
+- Verification: `npm run lint` and `npm run build:web` passed. No database migration was applied to production.
+- Deployment: Local changes only; not pushed or deployed.
+
 ## Ongoing entry template
 
 ### 2026-11-19 — Custom word packs
