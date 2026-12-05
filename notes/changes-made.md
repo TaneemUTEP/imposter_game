@@ -233,3 +233,11 @@ Copy this section when recording the next change:
 - Files: `src/screens/RoomScreen.js`, `src/screens/room/RoomPanels.js`, `tests/e2e/responsive-layout.spec.js`, `tests/e2e/room-phases.spec.js`.
 - Verification: `npx playwright test --workers=1` passed all 7 tests. The responsive matrix covers 11 sizes; the active gameplay phase test checks all 11 phone/tablet/iPad breakpoints. Targeted ESLint, `npm run build:web`, and `git diff --check` passed. Representative screenshots were visually inspected. No native simulator/device builds were run.
 - Deployment: Local changes only; not pushed or deployed.
+
+### 2026-12-05 - Compact phone navigation follow-up
+
+- Changed: Shortened the mobile brand to `IMPOSTER`, reduced `Word packs` to `Packs` while preserving its accessible label, hid the redundant account caption while retaining the accessible avatar button, and expanded phone content width with 16px side padding. Added an iPhone 393x852 regression test for the one-line brand and visible navigation controls.
+- Why: The real iPhone screenshot showed the full brand wrapping across several lines and squeezing the navigation.
+- Files: `App.js`, `tests/e2e/responsive-layout.spec.js`.
+- Verification: `npx playwright test --workers=1` passed all 8 tests, including the iPhone 393x852 header regression; targeted ESLint, `npm run build:web`, and `git diff --check` passed.
+- Deployment: Local changes only; not pushed or deployed.

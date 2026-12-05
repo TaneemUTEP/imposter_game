@@ -117,3 +117,20 @@ test('room lobby fits phones and iPad sizes with key controls visible', async ({
     if (viewport.name === 'ipad-portrait') await page.screenshot({ path: path.join(screenshotDir, 'lobby-ipad-portrait.png'), fullPage: true });
   }
 });
+
+test('iPhone-sized guest header keeps its brand and controls on one row', async ({ page }) => {
+  await mockSupabase(page);
+  const viewport = { width: 393, height: 852 };
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Play as Guest' }).click();
+
+  const brand = page.getByText('IMPOSTER', { exact: true });
+  await expect(brand).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Word packs' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Account', exact: true })).toBeVisible();
+  const brandHeight = await brand.evaluate(element => element.getBoundingClientRect().height);
+  expect(brandHeight, 'the compact brand should occupy one line').toBeLessThanOrEqual(16);
+  await expectNoHorizontalOverflow(page, 'iPhone guest header', viewport);
+  await page.screenshot({ path: path.join(os.tmpdir(), 'imposter-responsive', 'guest-header-iphone-393.png'), fullPage: true });
+});
