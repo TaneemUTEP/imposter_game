@@ -1,7 +1,7 @@
 -- Full multiplayer match simulation against disposable local Auth users.
 -- The outer transaction rolls back every fixture row when the test finishes.
 begin;
-select plan(34);
+select plan(35);
 
 insert into auth.users (id, aud, role, email, raw_app_meta_data, raw_user_meta_data, is_anonymous, created_at, updated_at)
 values
@@ -30,7 +30,11 @@ select public.join_room((select code from public.rooms where id=(select value::u
 
 select pg_temp.as_game_user('00000000-0000-4000-8000-000000000101');
 select public.update_room_settings((select value::uuid from game_sim where key='room_id'),'team'::public.scoring_mode,1::smallint,
-  array['Food','Animals','Places','Objects','Nature','Activities']::text[],'{}'::uuid[]);
+  array['Easy']::text[],'{}'::uuid[]);
+select throws_ok(
+  format('select public.update_room_settings(%L::uuid,''team''::public.scoring_mode,1::smallint,array[''Easy'',''Kids'']::text[],''{}''::uuid[])',
+    (select value from game_sim where key='room_id')),
+  'P0001','CATEGORIES_INVALID','a room cannot enable two built-in packs at once');
 do $$
 declare player record; v_room uuid:=(select value::uuid from game_sim where key='room_id');
 begin

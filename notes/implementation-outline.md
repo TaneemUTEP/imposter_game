@@ -93,7 +93,7 @@ The client-side reference implementation in `src/lib/gameRules.js` exists for te
 
 ## 6. Database migration map
 
-Migration `0029` is applied and tested locally and applied to production on 2026-12-02. Linked history matches local through `0029`; the cleanup cron and telemetry Edge Function are also verified deployed. The exact Vercel source revision remains unverified.
+Migrations `0029`, `0030`, `20261206012834`, and `20261206014520` are applied locally and recorded in production. Local and hosted migration histories match through `20261206014520`.
 
 | Migration | Main responsibility |
 |---|---|
@@ -126,8 +126,11 @@ Migration `0029` is applied and tested locally and applied to production on 2026
 | `0027_fix_round_word_categories.sql` | Fixes category-array matching in `start_round` so the word pool loads when a match starts. |
 | `0028_expire_inactive_rooms.sql` | Closes rooms with no member heartbeat for one hour and retains completed match history. |
 | `0029_unique_clues_and_reveal_majority.sql` | Enforces match-wide clue uniqueness and opens suspect voting only after a strict Reveal majority. |
+| `0030_default_single_word_pack.sql` | Makes new rooms start with one built-in word pack selected. |
+| `20261206012834_replace_builtin_word_packs.sql` | Replaces the built-in words with seven new packs, enforces single built-in selection and one-word hints, and keeps old match snapshots readable. |
+| `20261206014520_expand_builtin_packs_to_100.sql` | Brings each of the seven built-in packs to exactly 100 unique word/hint pairs. |
 
-Local and production migration histories match through `0029`; the local SQL integration suite passed after applying it. Verify hosted migration status with the CLI rather than inferring it from local history.
+The local SQL integration suite passed after applying all pending local migrations. Hosted migration history was checked after deployment and matches local through `20261206014520`.
 
 ## 7. Security and data boundaries
 

@@ -158,8 +158,11 @@ Migrations run in ascending order. Later migrations replace earlier RPC definiti
 | `0027_fix_round_word_categories.sql` | Fixes category-array matching in `start_round`, which otherwise prevented new matches from loading the selected word pool. |
 | `0028_expire_inactive_rooms.sql` | Closes rooms with no member heartbeat for one hour, aborts unfinished rounds, retains match history, and schedules the cleanup job. |
 | `0029_unique_clues_and_reveal_majority.sql` | Enforces match-wide clue uniqueness; opens suspect voting only after a strict Reveal majority, otherwise starting another clue pass at the deadline. |
+| `0030_default_single_word_pack.sql` | Starts new rooms with one built-in word pack selected. |
+| `20261206012834_replace_builtin_word_packs.sql` | Replaces the built-in library with seven themed packs, enforces one built-in selection and single-word hints, and preserves prior match snapshots. |
+| `20261206014520_expand_builtin_packs_to_100.sql` | Expands each built-in pack to exactly 100 globally unique words with one-word hints. |
 
-Migration `0029` is applied and tested locally and recorded in production history; local and linked histories match through `0029`. The room-cleanup cron job and `report-client-event` Edge Function were also verified deployed. The exact Vercel source revision remains unverified.
+The local Supabase stack and linked production project both have migrations through `20261206014520` applied; the hosted migration history was checked after deployment and matches local.
 
 ## Tests and test commands
 

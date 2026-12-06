@@ -241,3 +241,35 @@ Copy this section when recording the next change:
 - Files: `App.js`, `tests/e2e/responsive-layout.spec.js`.
 - Verification: `npx playwright test --workers=1` passed all 8 tests, including the iPhone 393x852 header regression; targeted ESLint, `npm run build:web`, and `git diff --check` passed.
 - Deployment: Local changes only; not pushed or deployed.
+
+### 2026-12-05 - Clue history transcript cards
+
+- Changed: Replaced the fixed-height nested clue scroller with a chronological transcript of player cards. Each card shows the player's initial and name, clue pass, and the clue under an "Earlier:" label; the outer room page handles scrolling.
+- Why: Keep earlier clues visible as a readable conversation history without requiring players to discover and scroll a small nested panel.
+- Files: `src/screens/room/RoomPanels.js`, `src/screens/RoomScreen.js`, `tests/e2e/room-phases.spec.js`.
+- Verification: `npx playwright test --workers=1` passed all 8 tests; targeted ESLint, `npm run build:web`, and `git diff --check` passed. Inspected the phone transcript screenshot.
+- Deployment: Local changes only; not pushed or deployed.
+
+### 2026-12-05 - Responsive header navigation and settings
+
+- Changed: Replaced the compact landing header controls with a phone hamburger menu and a wider tablet/desktop toolbar. The phone menu exposes Log in, Word Pack, and Settings for guests; signed-in users see Profile, Word Pack, Settings, and Sign out. Wider layouts show the Log in/account identity, light/dark selector, direct Settings button, and menu. Added a dedicated Settings screen for appearance, sound, haptics, and reduced motion; removed duplicate theme controls from Profile.
+- Why: Put secondary actions into a consistent navigation menu on phones while keeping frequent account and appearance controls directly available on larger screens.
+- Files: `App.js`, `src/components/ThemeModeSwitch.js`, `src/screens/SettingsScreen.js`, `src/screens/ProfileScreen.js`, `src/lib/authApi.js`, `tests/e2e/navigation.spec.js`, `tests/e2e/landing.spec.js`, `tests/e2e/responsive-layout.spec.js`.
+- Verification: `npx playwright test --workers=1` passed all 11 tests, including guest phone navigation, signed-in identity/menu/sign-out, tablet/laptop controls, settings, and the existing 11-size responsive matrix. Inspected phone menu, phone settings, and iPad header screenshots. `npm run check` passed lint, typecheck, all 14 unit tests, and web export. No database behavior changed, so the SQL integration suite was not rerun.
+- Deployment: Local changes only; not pushed or deployed.
+
+### 2026-12-05 - Replacement built-in word packs
+
+- Changed: Replaced all prior built-in word/hint entries with 155 pairs across Easy, Food & Drink, Places & Travel, Pop Culture, Hard, Christmas & Winter, and Kids. Every hint is one word. The adult-only funny list is excluded. The lobby now presents these as radio choices and limits a room to one built-in pack; custom packs remain supported. The migration maps existing room selections forward and leaves frozen match word pools intact.
+- Why: Refresh the built-in library from the linked [Duoo Imposter Game words guide](https://www.duoo-games.com/guides/imposter-game-words) while preserving the game's one-word clueing rule and existing match history.
+- Files/migrations: `src/screens/room/RoomPanels.js`, `supabase/migrations/20261206012834_replace_builtin_word_packs.sql`, `tests/integration/gameplay_invariants.test.sql`, `tests/integration/full_game.test.sql`, `tests/e2e/responsive-layout.spec.js`.
+- Verification: Local migrations `0030` and `20261206012834` applied. All 86 SQL integration assertions and all 12 Playwright tests pass; `npm run check` passed lint, typecheck, 14 unit tests, and web export. A read-only production query confirmed 155 words across all seven packs and zero multiword hints.
+- Deployment: Migration `20261206012834` applied to linked production Supabase. A post-deployment history check confirmed local and production match through this version.
+
+### 2026-12-05 - Expand built-in word packs to 100 entries
+
+- Changed: Expanded Easy, Food & Drink, Places & Travel, Pop Culture, Hard, Christmas & Winter, and Kids to exactly 100 globally unique word/hint pairs apiece (700 total). Hints remain one related word and do not contain the answer; the adult-only funny-word examples remain excluded.
+- Why: Give each built-in category enough variety for repeated play while preserving the game's secret-word and one-word-hint rules.
+- Files/migrations: `supabase/migrations/20261206014520_expand_builtin_packs_to_100.sql`, `tests/integration/gameplay_invariants.test.sql`, `README.md`, `notes/codebase-guide.md`, `notes/implementation-outline.md`.
+- Verification: Local Supabase migration applied; `npm run test:integration` passed all 87 SQL assertions. `npm run check` passed lint, typecheck, all 14 unit tests, and web export. A read-only production query confirmed exactly 100 entries per category, zero multiword hints, and zero answer-containing hints. Hosted migration history matches local through `20261206014520`.
+- Deployment: Migration `20261206014520` applied to linked production Supabase; code changes remain local and have not been pushed to GitHub.
