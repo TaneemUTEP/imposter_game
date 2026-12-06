@@ -1,4 +1,4 @@
-﻿const { test, expect } = require('@playwright/test');
+const { test, expect } = require('@playwright/test');
 const os = require('node:os');
 const path = require('node:path');
 
@@ -33,6 +33,7 @@ async function expectNoHorizontalOverflow(page, screen, viewport) {
 }
 
 async function mockSupabase(page) {
+  let selectedCategories = ['Easy'];
   await page.route('**/auth/v1/signup*', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -45,12 +46,16 @@ async function mockSupabase(page) {
     const operation = new URL(route.request().url()).pathname.split('/').pop();
     if (operation === 'list_word_packs') return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
     if (operation === 'create_room') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ room_id: '00000000-0000-4000-8000-000000000952', code: 'MOBILE', host_id: user.id }) });
+    if (operation === 'update_room_settings') {
+      selectedCategories = JSON.parse(route.request().postData()).p_categories;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
+    }
     if (operation === 'get_room_snapshot') return route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
         id: '00000000-0000-4000-8000-000000000952', code: 'MOBILE', host_id: user.id, status: 'lobby',
-        scoring_mode: 'team', imposter_count: 1, enabled_categories: ['Food'], enabled_pack_ids: [],
+        scoring_mode: 'team', imposter_count: 1, enabled_categories: selectedCategories, enabled_pack_ids: [],
         is_waiting: false, waiting: [],
         members: [
           { id: user.id, name: 'Player One', seat: 1, ready: true },
@@ -84,14 +89,20 @@ test('landing, account, and word pack screens fit phones and iPad sizes', async 
     if (viewport.name === 'phone') await page.screenshot({ path: path.join(screenshotDir, 'landing-phone.png'), fullPage: true });
     if (viewport.name === 'ipad-landscape') await page.screenshot({ path: path.join(screenshotDir, 'landing-ipad-landscape.png'), fullPage: true });
 
-    await page.getByRole('button', { name: 'Log in' }).click();
+    if (viewport.width <= 600) {
+      await page.getByRole('button', { name: 'Open menu' }).click();
+      await page.getByRole('menuitem').filter({ hasText: 'Log in' }).click();
+    } else {
+      await page.getByRole('button', { name: 'Log in' }).first().click();
+    }
     await expect(page.getByRole('textbox', { name: /Email/ }).first()).toBeVisible();
     await expect(page.getByRole('textbox', { name: /Password/ }).first()).toBeVisible();
     await expectNoHorizontalOverflow(page, 'account', viewport);
     if (viewport.name === 'phone') await page.screenshot({ path: path.join(screenshotDir, 'account-phone.png'), fullPage: true });
-    await page.getByRole('button', { name: '← Back' }).click();
+    await page.getByRole('button', { name: 'Back to game' }).click();
 
-    await page.getByRole('button', { name: 'Word packs' }).click();
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await page.getByRole('menuitem').filter({ hasText: 'Word Pack' }).click();
     await expect(page.getByText('Word packs', { exact: true })).toBeVisible();
     await expectNoHorizontalOverflow(page, 'word packs', viewport);
     if (viewport.name === 'ipad-portrait') await page.screenshot({ path: path.join(screenshotDir, 'word-packs-ipad.png'), fullPage: true });
@@ -106,7 +117,7 @@ test('room lobby fits phones and iPad sizes with key controls visible', async ({
   await page.getByRole('button', { name: 'Play as Guest' }).click();
   await page.getByRole('textbox', { name: 'Your name' }).fill('Player One');
   await page.getByRole('button', { name: 'Create a room' }).click();
-  await expect(page.getByText('Players · 4/8')).toBeVisible();
+  await expect(page.getByText(/Players.*4\/8/)).toBeVisible();
 
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
@@ -118,19 +129,42 @@ test('room lobby fits phones and iPad sizes with key controls visible', async ({
   }
 });
 
-test('iPhone-sized guest header keeps its brand and controls on one row', async ({ page }) => {
+test('built-in word packs are replaced and only one can be selected', async ({ page }) => {
+  await mockSupabase(page);
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Play as Guest' }).click();
+  await page.getByRole('textbox', { name: 'Your name' }).fill('Player One');
+  await page.getByRole('button', { name: 'Create a room' }).click();
+
+  const packs = ['Easy', 'Food & Drink', 'Places & Travel', 'Pop Culture', 'Hard', 'Christmas & Winter', 'Kids'];
+  for (const pack of packs) await expect(page.getByRole('radio', { name: pack })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Easy' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: 'Food & Drink' })).toHaveAttribute('aria-checked', 'false');
+
+  await page.getByRole('radio', { name: 'Food & Drink' }).click();
+  await expect(page.getByRole('radio', { name: 'Food & Drink' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: 'Easy' })).toHaveAttribute('aria-checked', 'false');
+});
+
+test('iPhone header keeps the brand and hamburger on one row', async ({ page }) => {
   await mockSupabase(page);
   const viewport = { width: 393, height: 852 };
   await page.setViewportSize(viewport);
   await page.goto('/');
   await page.getByRole('button', { name: 'Play as Guest' }).click();
 
-  const brand = page.getByText('IMPOSTER', { exact: true });
+  const brand = page.getByText("WHO'S THE IMPOSTER?", { exact: true });
   await expect(brand).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Word packs' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Account', exact: true })).toBeVisible();
+  const menuButton = page.getByRole('button', { name: 'Open menu' });
+  await expect(menuButton).toBeVisible();
   const brandHeight = await brand.evaluate(element => element.getBoundingClientRect().height);
-  expect(brandHeight, 'the compact brand should occupy one line').toBeLessThanOrEqual(16);
+  expect(brandHeight, 'the brand should occupy one line').toBeLessThanOrEqual(18);
+  const brandBox = await brand.boundingBox();
+  const menuBox = await menuButton.boundingBox();
+  const brandCenterY = brandBox.y + brandBox.height / 2;
+  const menuCenterY = menuBox.y + menuBox.height / 2;
+  expect(Math.abs(brandCenterY - menuCenterY), 'the title and hamburger should share a row').toBeLessThan(8);
   await expectNoHorizontalOverflow(page, 'iPhone guest header', viewport);
   await page.screenshot({ path: path.join(os.tmpdir(), 'imposter-responsive', 'guest-header-iphone-393.png'), fullPage: true });
 });

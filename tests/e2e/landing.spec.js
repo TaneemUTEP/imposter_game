@@ -5,7 +5,7 @@ test('opens the app and shows the room entry form', async ({ page }) => {
 
   await expect(page.getByText("WHO'S THE IMPOSTER?", { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play as Guest' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log in' }).first()).toBeVisible();
 });
 
 test('explains that a name is required before creating a room', async ({ page }) => {
@@ -31,7 +31,7 @@ test('keeps room entry usable on a narrow mobile viewport', async ({ page }) => 
 
 test('theme control exposes its updated accessible name after switching', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+  await page.getByRole('radio', { name: 'Dark theme' }).click();
 
-  await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Dark theme' })).toHaveAttribute('aria-checked', 'true');
 });

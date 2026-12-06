@@ -88,7 +88,7 @@ test('renders all room phases and refreshes the authoritative snapshot after app
         status: 'active',
         scoring_mode: 'team',
         imposter_count: 1,
-        enabled_categories: ['Animals'],
+        enabled_categories: ['Easy'],
         is_waiting: false,
         waiting: [],
         members,
@@ -139,14 +139,23 @@ test('renders all room phases and refreshes the authoritative snapshot after app
   const refreshButton = page.getByRole('button', { name: 'Refresh game state' });
   await expect(page.getByText('Your role is ready')).toBeVisible();
   await expect(page.getByRole('button', { name: /Got it/ })).toBeVisible();
-  const clueHistory = page.getByLabel(/Clue history/);
-  await expect(clueHistory.getByText('clue8')).toBeVisible();
+  const clueHistory = page.getByRole('list', { name: 'Clue history, 8 clues' });
+  await expect(clueHistory).toBeVisible();
+  await expect(clueHistory.getByRole('listitem')).toHaveCount(8);
+  for (let index = 1; index <= 8; index += 1) {
+    await expect(clueHistory.getByText(`clue${index}`, { exact: true })).toBeVisible();
+  }
   await page.setViewportSize({ width: 320, height: 568 });
   await page.screenshot({ path: path.join(screenshotDir, 'role-phone-small.png'), fullPage: true });
-  const clueScroll = await clueHistory.evaluate((element) => ({ client: element.clientHeight, total: element.scrollHeight }));
-  expect(clueScroll.total).toBeGreaterThan(clueScroll.client);
-  await clueHistory.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-  expect(await clueHistory.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await clueHistory.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(screenshotDir, 'clue-transcript-phone.png') });
+  const clueFeedLayout = await clueHistory.evaluate((element) => ({
+    client: element.clientHeight,
+    total: element.scrollHeight,
+    overflowY: getComputedStyle(element).overflowY,
+  }));
+  expect(clueFeedLayout.total).toBeLessThanOrEqual(clueFeedLayout.client + 1);
+  expect(clueFeedLayout.overflowY).not.toMatch(/auto|scroll/);
   await checkResponsiveLayout('role');
 
   phase = 'clues';

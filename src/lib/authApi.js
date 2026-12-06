@@ -59,7 +59,7 @@ export async function getCurrentUser() {
 }
 
 /** Subscribe to authentication events without exposing the Supabase client. */
-/** @param {(event: string) => void} onEvent @returns {() => void} */
+/** @param {(event: string, session?: import('@supabase/supabase-js').Session | null) => void} onEvent @returns {() => void} */
 export function subscribeToAuthChanges(onEvent) {
   if (!supabase) return () => {};
   const { data: { subscription } } = supabase.auth.onAuthStateChange(onEvent);

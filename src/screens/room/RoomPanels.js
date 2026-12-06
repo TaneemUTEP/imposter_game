@@ -1,9 +1,19 @@
 import React from "react";
-import { Platform, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Platform, Text, TextInput, TouchableOpacity, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
 import LottieView from "lottie-react-native";
 import { ActionButton } from "../../components/ActionButton";
+
+const BUILT_IN_WORD_PACKS = [
+  "Easy",
+  "Food & Drink",
+  "Places & Travel",
+  "Pop Culture",
+  "Hard",
+  "Christmas & Winter",
+  "Kids",
+];
 
 /** Lobby and host controls. Room state and RPC actions remain in the coordinator. */
 export function LobbyPanel(props) {
@@ -151,27 +161,23 @@ export function LobbyPanel(props) {
           </View>
           <Text style={styles.settingLabel}>WORD PACK</Text>
           <View style={styles.actions}>
-            {[
-              "Food",
-              "Animals",
-              "Places",
-              "Objects",
-              "Nature",
-              "Activities",
-            ].map((category) => (
+            {BUILT_IN_WORD_PACKS.map((category) => (
               <TouchableOpacity
                 key={category}
-                accessibilityRole="checkbox"
+                accessibilityRole="radio"
                 accessibilityState={{
-                  checked: (snapshot.enabled_categories || []).includes(
+                  selected: (snapshot.enabled_categories || []).includes(
                     category,
                   ),
                 }}
+                aria-checked={(snapshot.enabled_categories || []).includes(
+                  category,
+                )}
                 onPress={() => {
                   const current = snapshot.enabled_categories || [];
                   const categories = current.includes(category)
-                    ? current.filter((item) => item !== category)
-                    : [...current, category];
+                    ? []
+                    : [category];
                   if (
                     categories.length + (snapshot.enabled_pack_ids || []).length
                   )
@@ -337,16 +343,41 @@ export function RoundPanel(props) {
       </Text>
       {round.phase === "roles" ? <RolePhase {...props} /> : null}
       {round.clues?.length ? (
-        <View style={styles.clueList}>
-          <Text style={styles.eyebrow}>CLUES SO FAR · {round.clues.length}</Text>
-          <ScrollView style={styles.clueHistory} nestedScrollEnabled accessibilityLabel={`Clue history, ${round.clues.length} clues`}>
-          {round.clues.map((item, index) => (
-            <Text key={`${item.pass}-${index}`} style={styles.clueLine}>
-              Pass {item.pass} · {item.player_name}:{" "}
-              <Text style={styles.clueWord}>{item.text}</Text>
-            </Text>
-          ))}
-          </ScrollView>
+        <View
+          style={styles.clueList}
+          accessibilityRole="list"
+          accessibilityLabel={`Clue history, ${round.clues.length} clues`}
+        >
+          <View style={styles.clueFeedHeader}>
+            <Text style={styles.eyebrow}>CLUES SO FAR</Text>
+            <Text style={styles.clueCount}>{round.clues.length}</Text>
+          </View>
+          {round.clues.map((item, index) => {
+            const speaker = item.player_name || "Player";
+            const initial = speaker.trim().charAt(0).toUpperCase() || "?";
+            const isMine = item.player_id === myMember?.id;
+            return (
+              <View
+                key={`${item.pass}-${item.player_id || index}`}
+                style={styles.clueEntry}
+                accessibilityRole="listitem"
+              >
+                <View style={styles.clueEntryHeader}>
+                  <View style={styles.clueAvatar}>
+                    <Text style={styles.clueAvatarText}>{initial}</Text>
+                  </View>
+                  <Text style={styles.clueSpeaker} numberOfLines={1}>
+                    {speaker}{isMine ? " (you)" : ""}
+                  </Text>
+                  <Text style={styles.cluePass}>PASS {item.pass}</Text>
+                </View>
+                <View style={styles.clueEarlier}>
+                  <Text style={styles.clueEarlierLabel}>Earlier:</Text>
+                  <Text style={styles.clueEarlierText}>{item.text}</Text>
+                </View>
+              </View>
+            );
+          })}
         </View>
       ) : null}
       {round.phase === "clues" ? <CluePhase {...props} /> : null}
