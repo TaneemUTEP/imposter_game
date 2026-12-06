@@ -64,7 +64,7 @@ test('phone menu exposes guest actions and opens settings', async ({ page }) => 
   await expect(page.getByRole('radio', { name: 'Dark theme' })).toHaveAttribute('aria-checked', 'true');
 });
 
-test('iPad and laptop headers show login, theme, settings, and menu controls', async ({ page }) => {
+test('iPad and laptop headers show login, theme, and menu controls with settings inside the menu', async ({ page }) => {
   for (const viewport of [{ width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(viewport);
     await page.goto('/');
@@ -72,11 +72,14 @@ test('iPad and laptop headers show login, theme, settings, and menu controls', a
     await expect(page.getByRole('button', { name: 'Log in' }).first()).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Light theme' })).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Dark theme' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Settings' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Open menu' })).toBeVisible();
     await page.screenshot({ path: path.join(os.tmpdir(), `imposter-header-${viewport.width}.png`) });
 
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem').filter({ hasText: 'Settings' })).toBeVisible();
+    await menu.getByRole('menuitem').filter({ hasText: 'Settings' }).click();
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
     await page.getByRole('button', { name: 'Back to game' }).click();
   }

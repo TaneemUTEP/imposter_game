@@ -169,7 +169,7 @@ Chronological record of shipped changes. Add a dated entry here after each meani
 - Changed: Removed sound, haptic, and reduced-motion settings from the signed-out account form while keeping them in the signed-in profile. The account heading now reflects Create account, Log in, or Reset password. Added a compact game phase roadmap and improved word-pack cards and empty/search states.
 - Why: Keep signup focused on account setup and help players understand the active round and word-pack library at a glance.
 - Files: `src/screens/ProfileScreen.js`, `src/screens/RoomScreen.js`, `src/screens/WordPacksScreen.js`.
-- Verification: Not run.
+- Verification: ESLint passed for the touched app and navigation-test files; `npm run build:web` passed. Playwright was not run.
 - Deployment: Local changes only; not pushed or deployed.
 
 ### 2026-12-03 ? Round-flow UI polish
@@ -252,7 +252,7 @@ Copy this section when recording the next change:
 
 ### 2026-12-05 - Responsive header navigation and settings
 
-- Changed: Replaced the compact landing header controls with a phone hamburger menu and a wider tablet/desktop toolbar. The phone menu exposes Log in, Word Pack, and Settings for guests; signed-in users see Profile, Word Pack, Settings, and Sign out. Wider layouts show the Log in/account identity, light/dark selector, direct Settings button, and menu. Added a dedicated Settings screen for appearance, sound, haptics, and reduced motion; removed duplicate theme controls from Profile.
+- Changed: Replaced the compact landing header controls with a phone hamburger menu and a wider tablet/desktop toolbar. The phone menu exposes Log in, Word Pack, and Settings for guests; signed-in users see Profile, Word Pack, Settings, and Sign out. Wider layouts show the Log in/account identity, light/dark selector, and menu. Added a dedicated Settings screen for appearance, sound, haptics, and reduced motion; removed duplicate theme controls from Profile.
 - Why: Put secondary actions into a consistent navigation menu on phones while keeping frequent account and appearance controls directly available on larger screens.
 - Files: `App.js`, `src/components/ThemeModeSwitch.js`, `src/screens/SettingsScreen.js`, `src/screens/ProfileScreen.js`, `src/lib/authApi.js`, `tests/e2e/navigation.spec.js`, `tests/e2e/landing.spec.js`, `tests/e2e/responsive-layout.spec.js`.
 - Verification: `npx playwright test --workers=1` passed all 11 tests, including guest phone navigation, signed-in identity/menu/sign-out, tablet/laptop controls, settings, and the existing 11-size responsive matrix. Inspected phone menu, phone settings, and iPad header screenshots. `npm run check` passed lint, typecheck, all 14 unit tests, and web export. No database behavior changed, so the SQL integration suite was not rerun.
@@ -273,3 +273,11 @@ Copy this section when recording the next change:
 - Files/migrations: `supabase/migrations/20261206014520_expand_builtin_packs_to_100.sql`, `tests/integration/gameplay_invariants.test.sql`, `README.md`, `notes/codebase-guide.md`, `notes/implementation-outline.md`.
 - Verification: Local Supabase migration applied; `npm run test:integration` passed all 87 SQL assertions. `npm run check` passed lint, typecheck, all 14 unit tests, and web export. A read-only production query confirmed exactly 100 entries per category, zero multiword hints, and zero answer-containing hints. Hosted migration history matches local through `20261206014520`.
 - Deployment: Migration `20261206014520` applied to linked production Supabase; code changes remain local and have not been pushed to GitHub.
+
+### 2026-12-05 - Icon theme toggle and simpler wide header
+
+- Changed: Replaced the labeled theme buttons with a rounded sun/moon toggle styled after the supplied reference. Removed the standalone Settings gear from the tablet/desktop header; Settings remains available in the menu.
+- Why: Make the theme control more visual and keep the wide header focused on the player, theme, and menu.
+- Files: `src/components/ThemeModeSwitch.js`, `App.js`, `tests/e2e/navigation.spec.js`.
+- Verification: Not run.
+- Deployment: Local changes only; not pushed or deployed.
