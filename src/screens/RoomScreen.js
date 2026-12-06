@@ -10,6 +10,7 @@ import { useExperience } from '../theme/ExperienceContext';
 import { createBrowserInviteUrl, shareRoomInvite } from '../lib/roomInvites';
 import QRCode from 'react-native-qrcode-svg';
 import * as Clipboard from 'expo-clipboard';
+import Svg, { Rect } from 'react-native-svg';
 import { ActionButton } from '../components/ActionButton';
 import { reportPhaseTransition } from '../lib/telemetry';
 import { getCurrentUser } from '../lib/authApi';
@@ -161,6 +162,15 @@ export function RoomScreen({ room, onLeave }) {
     }
   }
 
+  async function copyRoomCode() {
+    try {
+      await Clipboard.setStringAsync(snapshot.code);
+      setShareStatus('Room code copied.');
+    } catch {
+      setError('Could not copy the room code.');
+    }
+  }
+
   if (!snapshot) return <View style={styles.center}><Text style={styles.heading}>Connecting to your room…</Text>{error ? <Text style={styles.error}>{error}</Text> : null}</View>;
 
   const members = snapshot.members || [];
@@ -213,7 +223,7 @@ export function RoomScreen({ room, onLeave }) {
 
   return <ScrollView contentContainerStyle={[styles.page,{paddingHorizontal:width<390?16:24}]}>
     <View style={styles.topControls}><TouchableOpacity accessibilityRole="button" onPress={()=>act(async()=>{await leaveRoom(room.id);onLeave();})}><Text style={styles.back}>← Leave room</Text></TouchableOpacity><ThemeToggle /></View>
-    <View style={styles.header}><Text style={styles.eyebrow} accessibilityRole="header">ROOM CODE</Text><Text selectable accessibilityLabel={`Room code ${snapshot.code}`} style={[styles.code,width<360&&{fontSize:36,letterSpacing:6}]}>{snapshot.code}</Text><Text style={styles.sub}>Friends can scan the QR code or open your invite link.</Text><ActionButton label="Share link or QR code" color={palette.coral} secondary onPress={()=>{setInviteOpen(true);setShareStatus('');}}/>{shareStatus?<Text accessibilityLiveRegion="polite" style={styles.wait}>{shareStatus}</Text>:null}</View>
+    <View style={styles.header}><Text style={styles.eyebrow} accessibilityRole="header">ROOM CODE</Text><View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:9,marginTop:5}}><Text selectable accessibilityLabel={`Room code ${snapshot.code}`} style={[styles.code,width<360&&{fontSize:36,letterSpacing:6},{marginTop:0}]}>{snapshot.code}</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel="Copy room code" accessibilityHint="Copies the room code to your clipboard" onPress={copyRoomCode} style={{width:42,height:42,alignItems:'center',justifyContent:'center',backgroundColor:palette.card,borderWidth:1,borderColor:palette.line,borderRadius:12}}><Svg width={20} height={20} viewBox="0 0 24 24" fill="none"><Rect x="9" y="8" width="11" height="13" rx="2" stroke={palette.ink} strokeWidth="1.7"/><Rect x="4" y="3" width="12" height="14" rx="2" stroke={palette.ink} strokeWidth="1.7"/></Svg></TouchableOpacity></View><Text style={styles.sub}>Friends can scan the QR code or open your invite link.</Text><ActionButton label="Share link or QR code" color={palette.coral} secondary onPress={()=>{setInviteOpen(true);setShareStatus('');}}/>{shareStatus?<Text accessibilityLiveRegion="polite" style={styles.wait}>{shareStatus}</Text>:null}</View>
     {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     {!showLobby && round ? <RoundProgress phase={round.phase} styles={styles} palette={palette} /> : null}
     {showLobby ? <LobbyPanel {...panelProps} /> : <RoundPanel {...panelProps} />}

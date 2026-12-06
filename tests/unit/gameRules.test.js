@@ -125,11 +125,25 @@ test('team mode awards civilians only when every imposter is caught', () => {
 });
 
 test('rejects invalid rosters, duplicate voters, and self-votes', () => {
-  assert.throws(() => calculateRoundResults({ players: ['A','B','C'], imposters: ['C'], ballots: [], mode: 'team' }), /ROOM_SIZE_INVALID/);
+  assert.throws(() => calculateRoundResults({ players: ['A','B'], imposters: ['B'], ballots: [], mode: 'team' }), /ROOM_SIZE_INVALID/);
+  assert.throws(() => calculateRoundResults({ players: Array.from({ length: 11 }, (_, i) => `P${i}`), imposters: ['P10'], ballots: [], mode: 'team' }), /ROOM_SIZE_INVALID/);
   assert.throws(() => calculateRoundResults({ players: ['A','B','C','D'], imposters: ['D'], mode: 'team', ballots: [
     { voterId: 'A', suspects: ['D'] }, { voterId: 'A', suspects: ['C'] },
     { voterId: 'B', suspects: ['D'] }, { voterId: 'C', suspects: ['D'] },
   ] }), /BALLOT_INVALID/);
+});
+
+test('accepts the three-player minimum and ten-player maximum', () => {
+  for (const count of [3, 10]) {
+    const roster = Array.from({ length: count }, (_, index) => `P${index}`);
+    const results = calculateRoundResults({
+      players: roster,
+      imposters: ['P0'],
+      mode: 'team',
+      ballots: roster.map(voterId => ({ voterId, suspects: [voterId === 'P0' ? 'P1' : 'P0'] })),
+    });
+    assert.equal(Object.keys(results).length, count);
+  }
 });
 
 test('reference contract scoring agrees with the tested scorer for every mode', async () => {

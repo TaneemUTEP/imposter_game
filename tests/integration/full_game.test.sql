@@ -30,9 +30,9 @@ select public.join_room((select code from public.rooms where id=(select value::u
 
 select pg_temp.as_game_user('00000000-0000-4000-8000-000000000101');
 select public.update_room_settings((select value::uuid from game_sim where key='room_id'),'team'::public.scoring_mode,1::smallint,
-  array['Easy']::text[],'{}'::uuid[]);
+  array['Object']::text[],'{}'::uuid[]);
 select throws_ok(
-  format('select public.update_room_settings(%L::uuid,''team''::public.scoring_mode,1::smallint,array[''Easy'',''Kids'']::text[],''{}''::uuid[])',
+  format('select public.update_room_settings(%L::uuid,''team''::public.scoring_mode,1::smallint,array[''Object'',''Kids'']::text[],''{}''::uuid[])',
     (select value from game_sim where key='room_id')),
   'P0001','CATEGORIES_INVALID','a room cannot enable two built-in packs at once');
 do $$
@@ -83,7 +83,7 @@ begin
   for player in
     select rr.user_id from public.round_roles rr join public.rounds r on r.id=rr.round_id
     where rr.round_id=v_round
-    order by ((rr.seat-(select start_role.seat from public.round_roles start_role where start_role.round_id=v_round and start_role.user_id=r.starting_user)+8)%8),rr.seat
+    order by ((rr.seat-(select start_role.seat from public.round_roles start_role where start_role.round_id=v_round and start_role.user_id=r.starting_user)+10)%10),rr.seat
   loop
     perform pg_temp.as_game_user(player.user_id);
     select version into version_no from public.rounds where id=v_round;
@@ -119,7 +119,7 @@ begin
   for player in
     select rr.user_id from public.round_roles rr join public.rounds r on r.id=rr.round_id
     where rr.round_id=v_round
-    order by ((rr.seat-(select start_role.seat from public.round_roles start_role where start_role.round_id=v_round and start_role.user_id=r.starting_user)+8)%8),rr.seat
+    order by ((rr.seat-(select start_role.seat from public.round_roles start_role where start_role.round_id=v_round and start_role.user_id=r.starting_user)+10)%10),rr.seat
   loop
     perform pg_temp.as_game_user(player.user_id);
     select version into version_no from public.rounds where id=v_round;
@@ -147,7 +147,7 @@ begin
   for player in
     select rr.user_id from public.round_roles rr join public.rounds r on r.id=rr.round_id
     where rr.round_id=v_round
-    order by ((rr.seat-(select start_role.seat from public.round_roles start_role where start_role.round_id=v_round and start_role.user_id=r.starting_user)+8)%8),rr.seat
+    order by ((rr.seat-(select start_role.seat from public.round_roles start_role where start_role.round_id=v_round and start_role.user_id=r.starting_user)+10)%10),rr.seat
   loop
     perform pg_temp.as_game_user(player.user_id);
     select version into version_no from public.rounds where id=v_round;

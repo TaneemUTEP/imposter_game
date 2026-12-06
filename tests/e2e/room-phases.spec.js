@@ -88,7 +88,7 @@ test('renders all room phases and refreshes the authoritative snapshot after app
         status: 'active',
         scoring_mode: 'team',
         imposter_count: 1,
-        enabled_categories: ['Easy'],
+        enabled_categories: ['Object'],
         is_waiting: false,
         waiting: [],
         members,

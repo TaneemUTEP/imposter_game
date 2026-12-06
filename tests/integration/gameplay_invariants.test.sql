@@ -11,10 +11,10 @@ select ok((
   from pg_policies
   where schemaname='public' and tablename='profiles' and policyname='profile read self or room peer'
 ),'profile reads are restricted to self or room peers');
-select is((select count(*)::integer from public.word_pairs),700,'exactly 700 built-in word pairs are seeded');
-select is((select count(distinct category)::integer from public.word_pairs),7,'all seven built-in packs are represented');
+select is((select count(*)::integer from public.word_pairs),600,'exactly 600 built-in word pairs are seeded');
+select is((select count(distinct category)::integer from public.word_pairs),6,'all six built-in packs are represented');
 select is((select count(*)::integer from (select category from public.word_pairs group by category having count(*) <> 100) packs),0,'every built-in pack contains exactly 100 words');
-select ok(not exists(select 1 from public.word_pairs where category not in ('Easy','Food & Drink','Places & Travel','Pop Culture','Hard','Christmas & Winter','Kids')),'only the current built-in pack names are seeded');
+select ok(not exists(select 1 from public.word_pairs where category not in ('Object','Food','Place','Pop Culture','Christmas','Kids')),'only the current built-in pack names are seeded');
 select ok((select pg_get_constraintdef(oid) like '%cardinality(enabled_categories) <= 1%'
   from pg_constraint where conrelid='public.rooms'::regclass and conname='rooms_word_sources_check'),
   'a room can use only one built-in pack');

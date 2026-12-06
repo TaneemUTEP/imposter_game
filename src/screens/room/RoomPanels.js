@@ -6,12 +6,11 @@ import LottieView from "lottie-react-native";
 import { ActionButton } from "../../components/ActionButton";
 
 const BUILT_IN_WORD_PACKS = [
-  "Easy",
-  "Food & Drink",
-  "Places & Travel",
+  "Object",
+  "Food",
+  "Place",
   "Pop Culture",
-  "Hard",
-  "Christmas & Winter",
+  "Christmas",
   "Kids",
 ];
 
@@ -69,7 +68,7 @@ export function LobbyPanel(props) {
           />
         </>
       ) : null}
-      <Text style={styles.heading}>Players · {members.length}/8</Text>
+      <Text style={styles.heading}>Players · {members.length}/10</Text>
       {members.map((member) => (
         <View key={member.id} style={styles.member}>
           <View style={styles.dot}>
@@ -276,8 +275,8 @@ export function LobbyPanel(props) {
             <View style={{ marginTop: 12 }}>
               <ActionButton
                 label={
-                  members.length < 4
-                    ? `Need ${4 - members.length} more players`
+                  members.length < 3
+                    ? `Need ${3 - members.length} more players`
                     : "Start round"
                 }
                 color={palette.coral}
@@ -289,7 +288,7 @@ export function LobbyPanel(props) {
                 }
                 disabled={
                   busy ||
-                  members.length < 4 ||
+                  members.length < 3 ||
                   members.some((member) => !member.ready) ||
                   (snapshot.waiting || []).some((player) => !player.ready)
                 }
@@ -297,7 +296,7 @@ export function LobbyPanel(props) {
             </View>
           ) : (
             <Text style={styles.wait}>
-              The host can start when 4–8 players are ready.
+              The host can start when 3–10 players are ready.
             </Text>
           )}
         </>

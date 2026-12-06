@@ -93,7 +93,7 @@ The client-side reference implementation in `src/lib/gameRules.js` exists for te
 
 ## 6. Database migration map
 
-Migrations `0029`, `0030`, `20261206012834`, and `20261206014520` are applied locally and recorded in production. Local and hosted migration histories match through `20261206014520`.
+Migrations `0029`, `0030`, `20261206012834`, and `20261206014520` are applied locally and recorded in production. Migration `20261206031443` is applied and tested locally; production application is pending.
 
 | Migration | Main responsibility |
 |---|---|
@@ -128,9 +128,11 @@ Migrations `0029`, `0030`, `20261206012834`, and `20261206014520` are applied lo
 | `0029_unique_clues_and_reveal_majority.sql` | Enforces match-wide clue uniqueness and opens suspect voting only after a strict Reveal majority. |
 | `0030_default_single_word_pack.sql` | Makes new rooms start with one built-in word pack selected. |
 | `20261206012834_replace_builtin_word_packs.sql` | Replaces the built-in words with seven new packs, enforces single built-in selection and one-word hints, and keeps old match snapshots readable. |
-| `20261206014520_expand_builtin_packs_to_100.sql` | Brings each of the seven built-in packs to exactly 100 unique word/hint pairs. |
+| `20261206014520_expand_builtin_packs_to_100.sql` | Historical migration that expanded the then-current seven built-in packs to 100 unique word/hint pairs. |
+| `20261206033200_restructure_builtin_word_packs.sql` | Replaces the active built-in packs with Object, Food, Place, Pop Culture, Christmas, and Kids (100 pairs each), maps lobby selections, and preserves frozen match history. |
+| `20261206031443_expand_room_player_limits.sql` | Changes room and round seats, join capacity, clue rotation, and start validation to a 3–10 player range. |
 
-The local SQL integration suite passed after applying all pending local migrations. Hosted migration history was checked after deployment and matches local through `20261206014520`.
+The local SQL integration suite passed after applying migrations through `20261206031443`. Production application of the player-limit migration is pending.
 
 ## 7. Security and data boundaries
 

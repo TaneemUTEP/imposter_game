@@ -19,9 +19,9 @@ Use these terms consistently throughout the UI, code, and documentation:
 
 ### Room rules
 
-- Support **4–8 players**, including the host.
+- Support **3–10 players**, including the host.
 - Allow one imposter with four players.
-- Allow one or two imposters with five to eight players.
+- Allow one or two imposters with five to ten players.
 - Default to one imposter.
 - Display the configured imposter count to everyone.
 - Imposters see a hint, but never the secret word before results.

@@ -274,6 +274,14 @@ Copy this section when recording the next change:
 - Verification: Local Supabase migration applied; `npm run test:integration` passed all 87 SQL assertions. `npm run check` passed lint, typecheck, all 14 unit tests, and web export. A read-only production query confirmed exactly 100 entries per category, zero multiword hints, and zero answer-containing hints. Hosted migration history matches local through `20261206014520`.
 - Deployment: Migration `20261206014520` applied to linked production Supabase; code changes remain local and have not been pushed to GitHub.
 
+### 2026-12-05 - Restructure built-in word packs
+
+- Changed: Replaced the active built-in pack set with Object, Food, Place, Pop Culture, Christmas, and Kids. Each pack contains 100 unique words with one-word related hints (600 total). Lobby selections are translated to the new names, the Object pack replaces mixed Easy/Hard entries, and frozen match snapshots remain unchanged.
+- Why: Make the built-in library match the requested themes and remove categories that no longer belong in the game.
+- Files/migrations: `src/screens/room/RoomPanels.js`, `supabase/migrations/20261206033200_restructure_builtin_word_packs.sql`, `tests/integration/gameplay_invariants.test.sql`, `tests/integration/full_game.test.sql`, `tests/e2e/responsive-layout.spec.js`, `tests/e2e/room-phases.spec.js`, `README.md`, and migration notes.
+- Verification: Local migrations applied; all 93 SQL integration assertions passed. `npm run check` passed lint, typecheck, 15 unit tests, and web export; the responsive Playwright suite passed all 4 tests. The production read-only check reports 600 rows, 100 per requested category, no invalid categories, no multiword hints, no answer-containing hints, and no lobby rooms with retired category labels. Production migration history matches local through `20261206033200`.
+- Deployment: Migrations `20261206031443` and `20261206033200` are applied to production Supabase. Client changes remain local and have not been pushed.
+
 ### 2026-12-05 - Icon theme toggle and simpler wide header
 
 - Changed: Replaced the labeled theme buttons with a rounded sun/moon toggle styled after the supplied reference. Removed the standalone Settings gear from the tablet/desktop header; Settings remains available in the menu.
@@ -281,3 +289,19 @@ Copy this section when recording the next change:
 - Files: `src/components/ThemeModeSwitch.js`, `App.js`, `tests/e2e/navigation.spec.js`.
 - Verification: Not run.
 - Deployment: Local changes only; not pushed or deployed.
+
+### 2026-12-05 - Copy room code action
+
+- Changed: Added an accessible copy icon beside the room code. Pressing it copies the code to the clipboard and announces confirmation in the room screen.
+- Why: Let players copy the short code directly without opening the invite sheet.
+- Files: `src/screens/RoomScreen.js`.
+- Verification: ESLint passed for `src/screens/RoomScreen.js`; `npm run build:web` passed.
+- Deployment: Local changes only; not pushed or deployed.
+
+### 2026-12-05 - Expand rooms to 3–10 players
+
+- Changed: Updated lobby capacity and start messaging for three minimum and ten maximum players. Expanded database seats, joining, waitlist promotion, round validation, and clue rotation; added unit and SQL coverage for the 3-player minimum, 10-player maximum, and rejection outside the range.
+- Why: Support smaller groups while allowing larger game nights without relying on client-only limits.
+- Files/migrations: `src/screens/room/RoomPanels.js`, `src/lib/gameRules.js`, `server/contracts/game.js`, `supabase/migrations/20261206031443_expand_room_player_limits.sql`, `tests/unit/gameRules.test.js`, `tests/integration/player_limits.test.sql`, `tests/integration/full_game.test.sql`, `tests/e2e/responsive-layout.spec.js`, `package.json`, and the app plan/migration notes.
+- Verification: Local migration applied. `npm run test:integration` passed all 93 SQL assertions; `npm run check` passed lint, typecheck, 15 unit tests, and web export. The responsive Playwright suite passed all 4 tests.
+- Deployment: Migration `20261206031443` was applied to production with the current database update. Client changes remain local and have not been pushed.

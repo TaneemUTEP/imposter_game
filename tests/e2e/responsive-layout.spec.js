@@ -33,7 +33,7 @@ async function expectNoHorizontalOverflow(page, screen, viewport) {
 }
 
 async function mockSupabase(page) {
-  let selectedCategories = ['Easy'];
+  let selectedCategories = ['Object'];
   await page.route('**/auth/v1/signup*', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -117,7 +117,7 @@ test('room lobby fits phones and iPad sizes with key controls visible', async ({
   await page.getByRole('button', { name: 'Play as Guest' }).click();
   await page.getByRole('textbox', { name: 'Your name' }).fill('Player One');
   await page.getByRole('button', { name: 'Create a room' }).click();
-  await expect(page.getByText(/Players.*4\/8/)).toBeVisible();
+  await expect(page.getByText(/Players.*4\/10/)).toBeVisible();
 
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
@@ -137,14 +137,14 @@ test('built-in word packs are replaced and only one can be selected', async ({ p
   await page.getByRole('textbox', { name: 'Your name' }).fill('Player One');
   await page.getByRole('button', { name: 'Create a room' }).click();
 
-  const packs = ['Easy', 'Food & Drink', 'Places & Travel', 'Pop Culture', 'Hard', 'Christmas & Winter', 'Kids'];
+  const packs = ['Object', 'Food', 'Place', 'Pop Culture', 'Christmas', 'Kids'];
   for (const pack of packs) await expect(page.getByRole('radio', { name: pack })).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'Easy' })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('radio', { name: 'Food & Drink' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByRole('radio', { name: 'Object' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: 'Food' })).toHaveAttribute('aria-checked', 'false');
 
-  await page.getByRole('radio', { name: 'Food & Drink' }).click();
-  await expect(page.getByRole('radio', { name: 'Food & Drink' })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('radio', { name: 'Easy' })).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('radio', { name: 'Food' }).click();
+  await expect(page.getByRole('radio', { name: 'Food' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: 'Object' })).toHaveAttribute('aria-checked', 'false');
 });
 
 test('iPhone header keeps the brand and hamburger on one row', async ({ page }) => {

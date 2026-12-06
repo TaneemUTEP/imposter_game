@@ -1,4 +1,6 @@
 const SCORING_MODES = new Set(['team', 'partial', 'deception']);
+const MIN_PLAYERS = 3;
+const MAX_PLAYERS = 10;
 
 /**
  * Reference scorer for unit tests and presentation logic. PostgreSQL's
@@ -10,7 +12,7 @@ const SCORING_MODES = new Set(['team', 'partial', 'deception']);
  * @throws {Error} Stable rule code when roster or ballot data is invalid.
  */
 function calculateRoundResults({ players, imposters, ballots, mode }) {
-  if (!Array.isArray(players) || players.length < 4 || players.length > 8) throw new Error('ROOM_SIZE_INVALID');
+  if (!Array.isArray(players) || players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('ROOM_SIZE_INVALID');
   if (!Array.isArray(imposters) || imposters.length < 1 || imposters.length > 2 || imposters.length >= players.length) {
     throw new Error('IMPOSTER_COUNT_INVALID');
   }

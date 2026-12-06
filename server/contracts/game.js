@@ -3,8 +3,8 @@
  * RPCs directly and does not import this module; PostgreSQL remains the only
  * production game authority. Keep the overlapping rules aligned by tests.
  */
-export const MIN_PLAYERS = 4;
-export const MAX_PLAYERS = 8;
+export const MIN_PLAYERS = 3;
+export const MAX_PLAYERS = 10;
 export const MAX_IMPOSTERS = 2;
 
 /** Validate the planned room-size and imposter-count bounds. */
