@@ -31,7 +31,7 @@ The repository guide at [`notes/codebase-guide.md`](notes/codebase-guide.md) map
 
 Install the Supabase CLI, link this project to your Supabase project, and apply the migrations in `supabase/migrations` with `supabase db push`. For guest room creation on the hosted project, enable **Allow anonymous sign-ins** under Supabase **Authentication → Sign In / Providers**. For local Supabase development, `supabase/config.toml` enables anonymous sign-ins. Email accounts are also available from the app's Account options. The migrations create private avatar storage and server functions for room/game commands. After applying them, set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` in `.env` and restart Expo.
 
-The repository seeds six built-in categories—Object, Food, Place, Pop Culture, Christmas, and Kids—with 100 curated word/hint pairs each (600 total). Custom packs are created in-app and reviewed before appearing in the public library. Run migrations and game commands against a dedicated development project first.
+The repository seeds six built-in categories—Object, Food, Place, Pop Culture, Christmas, and Kids—with 200 curated word/hint pairs in Object and 100 in each other pack (700 total). Custom packs are created in-app and reviewed before appearing in the public library. Run migrations and game commands against a dedicated development project first.
 
 ## Vercel
 

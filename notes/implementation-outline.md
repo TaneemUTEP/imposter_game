@@ -130,6 +130,8 @@ Migrations `0029`, `0030`, `20261206012834`, and `20261206014520` are applied lo
 | `20261206012834_replace_builtin_word_packs.sql` | Replaces the built-in words with seven new packs, enforces single built-in selection and one-word hints, and keeps old match snapshots readable. |
 | `20261206014520_expand_builtin_packs_to_100.sql` | Historical migration that expanded the then-current seven built-in packs to 100 unique word/hint pairs. |
 | `20261206033200_restructure_builtin_word_packs.sql` | Replaces the active built-in packs with Object, Food, Place, Pop Culture, Christmas, and Kids (100 pairs each), maps lobby selections, and preserves frozen match history. |
+| `20261206040000_expand_object_pack_to_200.sql` | Expands Object to 200 word/hint pairs. |
+| `20261206040500_allow_words_across_packs.sql` | Permits the same normalized word in different categories while preventing duplicates inside one category. |
 | `20261206031443_expand_room_player_limits.sql` | Changes room and round seats, join capacity, clue rotation, and start validation to a 3–10 player range. |
 
 The local SQL integration suite passed after applying migrations through `20261206031443`. Production application of the player-limit migration is pending.

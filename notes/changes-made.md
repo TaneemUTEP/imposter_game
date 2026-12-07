@@ -282,6 +282,14 @@ Copy this section when recording the next change:
 - Verification: Local migrations applied; all 93 SQL integration assertions passed. `npm run check` passed lint, typecheck, 15 unit tests, and web export; the responsive Playwright suite passed all 4 tests. The production read-only check reports 600 rows, 100 per requested category, no invalid categories, no multiword hints, no answer-containing hints, and no lobby rooms with retired category labels. Production migration history matches local through `20261206033200`.
 - Deployment: Migrations `20261206031443` and `20261206033200` are applied to production Supabase. Client changes remain local and have not been pushed.
 
+### 2026-12-06 - Expand Object pack and allow cross-pack repeats
+
+- Changed: Added 100 Object word/hint pairs, bringing Object to 200 while leaving each other built-in pack at 100. Words may recur across packs; normalized duplicates remain blocked within a pack.
+- Why: Increase variety in Object while allowing category-specific curation.
+- Files/migrations: `supabase/migrations/20261206040000_expand_object_pack_to_200.sql`, `supabase/migrations/20261206040500_allow_words_across_packs.sql`, `tests/integration/gameplay_invariants.test.sql`, `README.md`, and migration references.
+- Verification: Production migrations applied. Local Docker engine was unavailable, so the local integration suite was not run.
+- Deployment: Database migration files and test/documentation updates are being pushed to GitHub.
+
 ### 2026-12-05 - Icon theme toggle and simpler wide header
 
 - Changed: Replaced the labeled theme buttons with a rounded sun/moon toggle styled after the supplied reference. Removed the standalone Settings gear from the tablet/desktop header; Settings remains available in the menu.

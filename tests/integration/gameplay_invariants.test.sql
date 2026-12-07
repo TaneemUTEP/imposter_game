@@ -11,16 +11,16 @@ select ok((
   from pg_policies
   where schemaname='public' and tablename='profiles' and policyname='profile read self or room peer'
 ),'profile reads are restricted to self or room peers');
-select is((select count(*)::integer from public.word_pairs),600,'exactly 600 built-in word pairs are seeded');
+select is((select count(*)::integer from public.word_pairs),700,'exactly 700 built-in word pairs are seeded');
 select is((select count(distinct category)::integer from public.word_pairs),6,'all six built-in packs are represented');
-select is((select count(*)::integer from (select category from public.word_pairs group by category having count(*) <> 100) packs),0,'every built-in pack contains exactly 100 words');
+select is((select count(*)::integer from public.word_pairs where category='Object'),200,'Object contains exactly 200 words');
+select is((select count(*)::integer from (select category from public.word_pairs where category<>'Object' group by category having count(*) <> 100) packs),0,'the other built-in packs contain exactly 100 words');
 select ok(not exists(select 1 from public.word_pairs where category not in ('Object','Food','Place','Pop Culture','Christmas','Kids')),'only the current built-in pack names are seeded');
 select ok((select pg_get_constraintdef(oid) like '%cardinality(enabled_categories) <= 1%'
   from pg_constraint where conrelid='public.rooms'::regclass and conname='rooms_word_sources_check'),
   'a room can use only one built-in pack');
-select is((select count(*)::integer from public.word_pairs),
-          (select count(distinct public.normalize_game_word(word))::integer from public.word_pairs),
-          'normalized secret words are unique');
+select is((select count(*)::integer from (select category,public.normalize_game_word(word) from public.word_pairs group by category,public.normalize_game_word(word) having count(*)>1) duplicates),0,
+          'normalized secret words are unique within each pack');
 select is((select count(*)::integer from public.word_pairs where position(public.normalize_game_word(word) in public.normalize_game_word(hint))>0),0,
           'hints do not contain their answer');
 select is((select count(*)::integer from public.word_pairs where hint !~ '^[[:alpha:]]+$'),0,

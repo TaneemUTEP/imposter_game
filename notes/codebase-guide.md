@@ -162,6 +162,8 @@ Migrations run in ascending order. Later migrations replace earlier RPC definiti
 | `20261206012834_replace_builtin_word_packs.sql` | Replaces the built-in library with seven themed packs, enforces one built-in selection and single-word hints, and preserves prior match snapshots. |
 | `20261206014520_expand_builtin_packs_to_100.sql` | Expands each built-in pack to exactly 100 globally unique words with one-word hints. |
 | `20261206033200_restructure_builtin_word_packs.sql` | Replaces the retired built-in names with Object, Food, Place, Pop Culture, Christmas, and Kids; keeps 100 pairs per pack and preserves match snapshots. |
+| `20261206040000_expand_object_pack_to_200.sql` | Adds 100 Object word/hint pairs, bringing that pack to 200. |
+| `20261206040500_allow_words_across_packs.sql` | Allows normalized words to recur across categories while retaining per-category uniqueness. |
 | `20261206031443_expand_room_player_limits.sql` | Expands room seats and start rules to support 3–10 players. |
 
 The local Supabase stack and linked production project both have migrations through `20261206033200` applied; the hosted migration history was checked after deployment and matches local.
