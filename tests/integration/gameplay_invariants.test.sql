@@ -1,6 +1,6 @@
 -- pgTAP schema/seed invariants. Run only against an isolated local/staging DB.
 begin;
-select plan(14);
+select plan(15);
 
 select has_table('public','room_waitlist','active-round arrivals have a waitlist');
 select has_column('public','room_waitlist','ready','queued players can ready for promotion');
